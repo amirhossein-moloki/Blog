@@ -36,12 +36,13 @@ def invalidate_article_cache(sender, instance, **kwargs) -> None:
 
     logger.info(f"Signal received: Invalidate cache for Article slugs: {slugs}")
 
-    # EN: 1. Version based invalidation for list of articles
-    # FA: ۱. ابطال بر اساس نسخه برای لیست مقالات
+    # EN: 1. Version based invalidation for list of articles and counts
+    # FA: ۱. ابطال بر اساس نسخه برای لیست مقالات و شمارنده‌ها
     try:
         cache_manager.remove_by_version("articles")
         cache_manager.remove_by_version("latest_articles")
         cache_manager.remove_by_version("homepage")
+        cache_manager.remove_by_version("counts")
 
         # EN: 2. Tag based invalidation for all translation slugs and category
         # FA: ۲. ابطال بر اساس تگ برای تمامی اسلاگ‌های ترجمه و دسته‌بندی
@@ -54,17 +55,23 @@ def invalidate_article_cache(sender, instance, **kwargs) -> None:
     except Exception as exc:
         logger.warning(f"Failed to invalidate article cache cleanly: {exc}")
 
-    # EN: 3. Trigger selective predictive Warmup
-    # FA: ۳. آغاز پیش‌گرم کردن پیش‌بینانه انتخابی
-    try:
-        warmup_service.warmup_after_mutation(
-            article_slug=slugs[0],
-            category_slug=(
-                instance.category.slug if getattr(instance, "category", None) else None
-            ),
-        )
-    except Exception as exc:
-        logger.warning(f"Failed to trigger article warmup after mutation: {exc}")
+    # EN: 3. Trigger selective predictive Warmup only for active published articles
+    # FA: ۳. آغاز پیش‌گرم کردن پیش‌بینانه فقط برای مقالات منتشرشده و فعال
+    if (
+        getattr(instance, "status", None) == "published"
+        and getattr(instance, "is_active", True)
+    ):
+        try:
+            warmup_service.warmup_after_mutation(
+                article_slug=slugs[0],
+                category_slug=(
+                    instance.category.slug
+                    if getattr(instance, "category", None)
+                    else None
+                ),
+            )
+        except Exception as exc:
+            logger.warning(f"Failed to trigger article warmup after mutation: {exc}")
 
     # EN: 4. Trigger Next.js ISR revalidation when configured
     # FA: ۴. درخواست بازسازی کش Next.js در صورت پیکربندی

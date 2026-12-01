@@ -278,26 +278,44 @@ class ArticleAdmin(ModelAdminJalaliMixin, admin.ModelAdmin):
         translation = obj.translations.first()
         return translation.title if translation else f"Article #{obj.id}"
 
+    def _invalidate_bulk_articles(self, article_ids):
+        from common.cache.signals import invalidate_article_cache
+
+        for article in (
+            Article.objects.filter(pk__in=article_ids)
+            .select_related("category")
+            .prefetch_related("translations")
+        ):
+            invalidate_article_cache(Article, article)
+
     @admin.action(description="Publish selected articles")
     def make_published(self, request, queryset):
+        article_ids = list(queryset.values_list("pk", flat=True))
         updated = queryset.update(status="published")
+        self._invalidate_bulk_articles(article_ids)
         self.message_user(
             request, f"{updated} article(s) successfully marked as published."
         )
 
     @admin.action(description="Set selected articles to Draft")
     def make_draft(self, request, queryset):
+        article_ids = list(queryset.values_list("pk", flat=True))
         updated = queryset.update(status="draft")
+        self._invalidate_bulk_articles(article_ids)
         self.message_user(request, f"{updated} article(s) set to draft status.")
 
     @admin.action(description="Mark selected articles as Hot")
     def mark_as_hot(self, request, queryset):
+        article_ids = list(queryset.values_list("pk", flat=True))
         updated = queryset.update(is_hot=True)
+        self._invalidate_bulk_articles(article_ids)
         self.message_user(request, f"{updated} article(s) marked as hot.")
 
     @admin.action(description="Clear Hot status for selected articles")
     def clear_hot_status(self, request, queryset):
+        article_ids = list(queryset.values_list("pk", flat=True))
         updated = queryset.update(is_hot=False)
+        self._invalidate_bulk_articles(article_ids)
         self.message_user(request, f"{updated} article(s) updated.")
 
     def save_model(self, request, obj, form, change):

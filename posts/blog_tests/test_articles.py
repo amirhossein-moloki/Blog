@@ -667,3 +667,100 @@ class ArticleAPITest(BaseAPITestCase):
         self.assertEqual(
             {item["id"] for item in anon_pub_res.data["data"]}, {staff_published.pk}
         )
+
+    def test_public_list_excludes_draft_inactive_scheduled_and_counts_accurately(self):
+        now = timezone.now()
+        past = now - timedelta(hours=2)
+        future = now + timedelta(days=2)
+
+        pub = ArticleFactory(
+            author=self.staff_author_profile,
+            status="published",
+            visibility="public",
+            is_active=True,
+            published_at=past,
+            translation__slug="pub-active-article",
+        )
+        ArticleFactory(
+            author=self.author_profile,
+            status="draft",
+            visibility="public",
+            is_active=True,
+            published_at=None,
+            translation__slug="author-draft-leak-check",
+        )
+        ArticleFactory(
+            author=self.staff_author_profile,
+            status="published",
+            visibility="public",
+            is_active=False,
+            published_at=past,
+            translation__slug="inactive-published-article",
+        )
+        ArticleFactory(
+            author=self.staff_author_profile,
+            status="published",
+            visibility="public",
+            is_active=True,
+            published_at=future,
+            translation__slug="future-scheduled-article",
+        )
+
+        list_url = reverse("posts:article-list")
+
+        # Anonymous default list & pagination count only include active published article
+        self.client.credentials()
+        anon_res = self.client.get(list_url)
+        self.assertEqual(anon_res.status_code, status.HTTP_200_OK)
+        self.assertEqual({item["id"] for item in anon_res.data["data"]}, {pub.pk})
+        self.assertEqual(anon_res.data["pagination"]["totalCount"], 1)
+
+        # Authenticated non-staff unfiltered list also excludes their own drafts
+        self._authenticate(self.user)
+        user_res = self.client.get(list_url)
+        self.assertEqual(user_res.status_code, status.HTTP_200_OK)
+        self.assertEqual({item["id"] for item in user_res.data["data"]}, {pub.pk})
+        self.assertEqual(user_res.data["pagination"]["totalCount"], 1)
+
+    def test_detail_status_query_does_not_poison_cache_and_filters_related_drafts(self):
+        past = timezone.now() - timedelta(hours=1)
+        pub = ArticleFactory(
+            author=self.staff_author_profile,
+            status="published",
+            visibility="public",
+            is_active=True,
+            published_at=past,
+            translation__slug="cache-safe-pub-article",
+        )
+        related_pub = ArticleFactory(
+            author=self.staff_author_profile,
+            status="published",
+            visibility="public",
+            is_active=True,
+            published_at=past,
+            translation__slug="related-pub-article",
+        )
+        related_draft = ArticleFactory(
+            author=self.staff_author_profile,
+            status="draft",
+            visibility="public",
+            is_active=True,
+            published_at=None,
+            translation__slug="related-secret-draft",
+        )
+        pub.related_articles.add(related_pub, related_draft)
+
+        detail_url = reverse(
+            "posts:article-detail", kwargs={"slug": "cache-safe-pub-article"}
+        )
+
+        self.client.credentials()
+        # Querying with ?status=draft must NOT return 404 or poison cache
+        poison_attempt = self.client.get(detail_url, {"status": "draft"})
+        self.assertEqual(poison_attempt.status_code, status.HTTP_200_OK)
+
+        # Subsequent normal request also returns 200 and only published related articles
+        normal_res = self.client.get(detail_url)
+        self.assertEqual(normal_res.status_code, status.HTTP_200_OK)
+        related_ids = {item["id"] for item in normal_res.data["related_articles"]}
+        self.assertEqual(related_ids, {related_pub.pk})

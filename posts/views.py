@@ -242,22 +242,17 @@ class ArticleViewSet(DynamicSerializerViewMixin, viewsets.ModelViewSet):
                 queryset = queryset.prefetch_related(*prefetches)
 
             user = self.request.user
-            if _is_staff_user(user):
-                return queryset
-            if user and user.is_authenticated:
-                return queryset.filter(
-                    Q(
-                        status="published",
-                        published_at__lte=timezone.now(),
-                        visibility="public",
-                    )
-                    | Q(author__user=user)
-                ).distinct()
-            return queryset.filter(
+            public_filter = Q(
                 status="published",
+                is_active=True,
                 published_at__lte=timezone.now(),
                 visibility="public",
             )
+            if _is_staff_user(user):
+                return queryset
+            if user and user.is_authenticated and self.request.query_params.get("status"):
+                return queryset.filter(public_filter | Q(author__user=user)).distinct()
+            return queryset.filter(public_filter)
         else:
             queryset = Article.objects.with_translations(lang)
             fields_query = self.request.query_params.get("fields")
@@ -299,22 +294,19 @@ class ArticleViewSet(DynamicSerializerViewMixin, viewsets.ModelViewSet):
                 queryset = queryset.prefetch_related(*prefetches)
 
             user = self.request.user
+            detail_public_filter = Q(
+                status="published",
+                is_active=True,
+                published_at__lte=timezone.now(),
+                visibility__in=["public", "unlisted"],
+            )
             if _is_staff_user(user):
                 return queryset
             if user and user.is_authenticated:
                 return queryset.filter(
-                    Q(
-                        status="published",
-                        published_at__lte=timezone.now(),
-                        visibility__in=["public", "unlisted"],
-                    )
-                    | Q(author__user=user)
+                    detail_public_filter | Q(author__user=user)
                 ).distinct()
-            return queryset.filter(
-                status="published",
-                published_at__lte=timezone.now(),
-                visibility__in=["public", "unlisted"],
-            )
+            return queryset.filter(detail_public_filter)
 
     def perform_create(self, serializer):
         """
@@ -345,13 +337,7 @@ class ArticleViewSet(DynamicSerializerViewMixin, viewsets.ModelViewSet):
         serializer.save(author=author_profile)
 
     def get_object(self):
-        is_write = (
-            getattr(self.request, "method", None) in ("PUT", "PATCH", "DELETE")
-            or self.action in ("update", "partial_update", "destroy")
-        )
-        queryset = (
-            self.get_queryset() if is_write else self.filter_queryset(self.get_queryset())
-        )
+        queryset = self.get_queryset()
         slug = self.kwargs[self.lookup_url_kwarg]
         lang = self.request.query_params.get("lang")
         obj = None
@@ -459,6 +445,7 @@ class ArticleViewSet(DynamicSerializerViewMixin, viewsets.ModelViewSet):
                 Article.objects.with_translations(lang)
                 .filter(
                     status="published",
+                    is_active=True,
                     category_id=current_article.category_id,
                     published_at__lte=timezone.now(),
                 )
@@ -531,6 +518,7 @@ class ArticleViewSet(DynamicSerializerViewMixin, viewsets.ModelViewSet):
                 Article.objects.with_translations(lang)
                 .filter(
                     status="published",
+                    is_active=True,
                     category_id=current_article.category_id,
                     published_at__lte=timezone.now(),
                 )
@@ -680,11 +668,28 @@ class ArticleCommentViewSet(viewsets.ReadOnlyModelViewSet):
         FA: نظرات تایید شده برای مقاله مشخص شده را به همراه تعداد لایک‌ها بازمی‌گرداند.
         """
         article_slug = self.kwargs.get("article_slug")
+        qs = Comment.objects.filter(
+            article__translations__slug=article_slug, status="approved"
+        )
+        user = getattr(self.request, "user", None)
+        if not _is_staff_user(user):
+            if user and user.is_authenticated:
+                qs = qs.filter(
+                    Q(
+                        article__status="published",
+                        article__is_active=True,
+                        article__visibility__in=["public", "unlisted"],
+                    )
+                    | Q(article__author__user=user)
+                ).distinct()
+            else:
+                qs = qs.filter(
+                    article__status="published",
+                    article__is_active=True,
+                    article__visibility__in=["public", "unlisted"],
+                )
         return (
-            Comment.objects.filter(
-                article__translations__slug=article_slug, status="approved"
-            )
-            .annotate(
+            qs.annotate(
                 likes_count=Count("reactions", filter=Q(reactions__reaction="like"))
             )
             .select_related("user__authorprofile")
@@ -1013,7 +1018,10 @@ def content_counts(request):
     def rebuild():
         now = timezone.now()
         articles_cnt = Article.objects.filter(
-            status="published", published_at__lte=now
+            status="published",
+            is_active=True,
+            visibility="public",
+            published_at__lte=now,
         ).count()
         podcasts_cnt = Podcast.objects.filter(is_active=True).count()
         images_cnt = (

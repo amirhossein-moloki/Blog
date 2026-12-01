@@ -7,6 +7,7 @@ import logging
 import time
 
 from celery import shared_task
+from django.utils import timezone
 
 from common.cache import build_cache_key, cache_manager, metrics_tracker
 
@@ -42,10 +43,17 @@ def warmup_homepage(self):
 
         logger.info("Starting background homepage warmup task...")
 
+        now = timezone.now()
+
         # Rebuild Homepage for English
         articles_en = (
             Article.objects.with_translations("en")
-            .filter(status="published")
+            .filter(
+                status="published",
+                is_active=True,
+                visibility="public",
+                published_at__lte=now,
+            )
             .order_by("-published_at", "-id")[:10]
         )
         serializer_en = ArticleListSerializer(articles_en, many=True)
@@ -77,7 +85,12 @@ def warmup_homepage(self):
         # Rebuild Homepage for Persian
         articles_fa = (
             Article.objects.with_translations("fa")
-            .filter(status="published")
+            .filter(
+                status="published",
+                is_active=True,
+                visibility="public",
+                published_at__lte=now,
+            )
             .order_by("-published_at", "-id")[:10]
         )
         serializer_fa = ArticleListSerializer(articles_fa, many=True)
@@ -334,10 +347,19 @@ def warmup_related_content(self, article_slug):
         )
 
         current_article = (
-            Article.objects.filter(translations__slug=article_slug).distinct().first()
+            Article.objects.filter(
+                translations__slug=article_slug,
+                status="published",
+                is_active=True,
+                visibility__in=["public", "unlisted"],
+            )
+            .distinct()
+            .first()
         )
         if not current_article:
-            logger.warning(f"Article not found for related warmup: {article_slug}")
+            logger.info(
+                f"Skipping related content warmup for non-published/missing article: {article_slug}"
+            )
             return
 
         tag_ids = current_article.tags.values_list("id", flat=True)
@@ -345,7 +367,13 @@ def warmup_related_content(self, article_slug):
             related = []
         else:
             related_qs = (
-                Article.objects.filter(status="published", tags__in=tag_ids)
+                Article.objects.filter(
+                    status="published",
+                    is_active=True,
+                    visibility="public",
+                    published_at__lte=timezone.now(),
+                    tags__in=tag_ids,
+                )
                 .exclude(pk=current_article.pk)
                 .distinct()
             )

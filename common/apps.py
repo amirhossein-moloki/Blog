@@ -69,9 +69,14 @@ class CommonConfig(AppConfig):
             def build_homepage() -> dict:
                 # EN: Fetch latest 10 published articles for homepage cache
                 # FA: دریافت ۱۰ مقاله آخر منتشر شده برای کش صفحه اصلی
-                articles = Article.objects.filter(status="published").order_by(
-                    "-published_at", "-id"
-                )[:10]
+                from django.utils import timezone
+
+                articles = Article.objects.filter(
+                    status="published",
+                    is_active=True,
+                    visibility="public",
+                    published_at__lte=timezone.now(),
+                ).order_by("-published_at", "-id")[:10]
                 serializer = ArticleListSerializer(articles, many=True)
                 return {
                     "data": serializer.data,

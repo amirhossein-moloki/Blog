@@ -38,7 +38,11 @@ class CommentViewSet(viewsets.ModelViewSet):
         if user.is_authenticated and user.is_staff:
             return queryset
 
-        return queryset.filter(status="approved")
+        return queryset.filter(
+            status="approved",
+            article__status="published",
+            article__is_active=True,
+        )
 
     def perform_create(self, serializer):
         """

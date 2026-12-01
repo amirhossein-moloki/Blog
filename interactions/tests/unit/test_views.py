@@ -19,7 +19,9 @@ class InteractionsViewSetTests(APITestCase):
         self.author_profile = AuthorProfile.objects.create(
             user=self.admin, display_name="Admin Author"
         )
-        self.article = Article.objects.create(author=self.author_profile)
+        self.article = Article.objects.create(
+            author=self.author_profile, status="published"
+        )
         ArticleTranslation.objects.create(
             article=self.article,
             language_code="en",
@@ -50,6 +52,31 @@ class InteractionsViewSetTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         data = response.data["data"] if "data" in response.data else response.data
         self.assertEqual(len(data), 1)
+
+    def test_comment_queryset_regular_excludes_draft_article(self):
+        draft_article = Article.objects.create(
+            author=self.author_profile, status="draft"
+        )
+        ArticleTranslation.objects.create(
+            article=draft_article,
+            language_code="en",
+            title="Draft Article",
+            slug="draft-article-comment-test",
+            excerpt="Excerpt",
+            content="Content",
+        )
+        Comment.objects.create(
+            article=draft_article,
+            user=self.user,
+            content="Draft Article Comment",
+            status="approved",
+        )
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self.comment_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.data["data"] if "data" in response.data else response.data
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["id"], self.comment.id)
 
     @patch("interactions.views.notify_author_on_new_comment.delay")
     def test_comment_create_mocks_celery(self, mock_notify):

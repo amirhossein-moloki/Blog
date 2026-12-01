@@ -414,7 +414,7 @@ class ArticleDetailSerializer(ContentNormalizationMixin, ArticleListSerializer):
         source="translation.seo_description", read_only=True
     )
     media_attachments = serializers.SerializerMethodField()
-    related_articles = ArticleListSerializer(many=True, read_only=True)
+    related_articles = serializers.SerializerMethodField()
     article_schema_version = serializers.SerializerMethodField()
     structured_data = serializers.SerializerMethodField()
     gaming_center_links = ArticleGamingCenterSerializer(many=True, read_only=True)
@@ -446,6 +446,25 @@ class ArticleDetailSerializer(ContentNormalizationMixin, ArticleListSerializer):
             "gaming_center_links",
             "gaming_centers_section",
         )
+
+    @extend_schema_field(ArticleListSerializer(many=True))
+    def get_related_articles(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        is_staff = bool(
+            user
+            and getattr(user, "is_authenticated", False)
+            and getattr(user, "is_staff", False)
+        )
+        qs = obj.related_articles.all()
+        if not is_staff:
+            qs = qs.filter(
+                status="published",
+                is_active=True,
+                visibility="public",
+                published_at__lte=timezone.now(),
+            )
+        return ArticleListSerializer(qs, many=True, context=self.context).data
 
     @extend_schema_field(serializers.DictField(allow_null=True))
     def get_gaming_centers_section(self, obj):
