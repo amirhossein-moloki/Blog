@@ -1,4 +1,6 @@
 from django.contrib.auth.models import update_last_login
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.uploadedfile import UploadedFile
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -97,11 +99,15 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
     def validate(self, data):
         """
-        EN: Ensures the password and password confirmation match.
-        FA: اطمینان حاصل می‌کند که رمز عبور و تاییدیه رمز عبور یکسان باشند.
+        EN: Ensures the password and password confirmation match and pass complexity checks.
+        FA: اطمینان حاصل می‌کند که رمز عبور و تاییدیه رمز عبور یکسان بوده و پیچیدگی لازم را دارند.
         """
         if data.get("password") != data.get("password_confirm"):
             raise serializers.ValidationError("Passwords do not match.")
+        try:
+            validate_password(data.get("password"))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)})
         return data
 
     def create(self, validated_data):

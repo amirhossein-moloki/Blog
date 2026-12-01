@@ -1,3 +1,4 @@
+import hmac
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
@@ -22,6 +23,14 @@ class StaticAPIKeyAuthentication(authentication.BaseAuthentication):
     """
 
     def authenticate(self, request):
+        is_allowed_env = (
+            getattr(settings, "DEBUG", False)
+            or getattr(settings, "IS_TESTING", False)
+            or getattr(settings, "ENABLE_STATIC_API_KEY_AUTH", False)
+        )
+        if not is_allowed_env:
+            return None
+
         api_key = request.META.get("HTTP_X_API_KEY")
         if not api_key:
             return None
@@ -30,7 +39,7 @@ class StaticAPIKeyAuthentication(authentication.BaseAuthentication):
         if not static_key:
             return None
 
-        if api_key != static_key:
+        if not hmac.compare_digest(str(api_key), str(static_key)):
             raise exceptions.AuthenticationFailed("Invalid API Key")
 
         anon_usernames = {"AnonymousUser"}
@@ -41,8 +50,8 @@ class StaticAPIKeyAuthentication(authentication.BaseAuthentication):
             username__in=anon_usernames
         )
 
-        # EN: Optional header to specify which user to authenticate as for testing
-        # FA: هدر اختیاری برای مشخص کردن اینکه برای تست به عنوان چه کاربری احراز هویت شود
+        # EN: Header to specify which user to authenticate as
+        # FA: هدر برای مشخص کردن کاربر احراز هویت شده
         test_username = request.META.get("HTTP_X_TEST_USER")
         if test_username:
             if test_username in anon_usernames:
@@ -56,8 +65,14 @@ class StaticAPIKeyAuthentication(authentication.BaseAuthentication):
                 )
             return (user, None)
 
-        # EN: Fallback to the first active superuser, then staff user
-        # FA: جایگزین به اولین ابرکاربر یا کاربر ادمین فعال
+        # Only allow passwordless superuser fallback in DEBUG or automated test runs
+        if not (getattr(settings, "DEBUG", False) or getattr(settings, "IS_TESTING", False)):
+            raise exceptions.AuthenticationFailed(
+                "X-Test-User header is required when using Static API Key authentication."
+            )
+
+        # EN: Fallback to the first active superuser, then staff user (dev/test only)
+        # FA: جایگزین به اولین ابرکاربر یا کاربر ادمین فعال (فقط در محیط توسعه/تست)
         user = (
             active_users.filter(is_superuser=True).order_by("id").first()
             or active_users.filter(is_staff=True).order_by("id").first()

@@ -5,20 +5,7 @@ User = get_user_model()
 
 def should_never_lockout_staff(request):
     """
-    EN:
-    A callable for django-axes to prevent locking out staff members.
-    Returns True if the username in the request belongs to a staff user.
-
-    FA:
-    یک تابع قابل فراخوانی برای django-axes جهت جلوگیری از مسدود شدن (lockout) اعضای کارکنان.
-    اگر نام کاربری موجود در درخواست متعلق به یکی از کارکنان باشد، مقدار True برمی‌گرداند.
+    EN: Never exempt staff accounts from brute-force lockout protection.
+    FA: هرگز حساب‌های کارمندان را از محافظت قفل شدن در برابر حملات brute-force مستثنی نمی‌کند.
     """
-    username = request.POST.get("username")
-    if not username:
-        return False
-
-    try:
-        user = User.objects.get(username=username)
-        return user.is_staff
-    except User.DoesNotExist:
-        return False
+    return False

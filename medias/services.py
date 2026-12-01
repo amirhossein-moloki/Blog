@@ -110,82 +110,87 @@ def validate_file_security(uploaded_file):
 
     # Read binary header for validation
     uploaded_file.seek(0)
-    file_header = uploaded_file.read(4096)
+    file_header = uploaded_file.read(65536)
     uploaded_file.seek(0)
+
+    if not file_header:
+        raise ValidationError("Uploaded file is empty.")
 
     # Reject executable files
     if file_header.startswith(b"\x7fELF") or file_header.startswith(b"MZ"):
         raise ValidationError("Executable files are strictly prohibited.")
 
-    # Reject renamed scripts
-    suspicious_patterns = [b"<?php", b"<script", b"#!/", b"eval("]
+    # Reject renamed scripts / SVG / HTML / JS payloads regardless of file length
+    suspicious_patterns = [
+        b"<?php",
+        b"<script",
+        b"<svg",
+        b"<!doctype",
+        b"<html",
+        b"<iframe",
+        b"<object",
+        b"<embed",
+        b"#!/",
+        b"eval(",
+    ]
+    lower_header = file_header.lower()
     for pattern in suspicious_patterns:
-        if pattern in file_header.lower():
+        if pattern in lower_header:
             raise ValidationError("File contains forbidden scripts or HTML/JS code.")
 
     # Malware scanning
     if not MalwareScanner.scan(file_header):
         raise ValidationError("File is quarantined due to suspected malware content.")
 
-    # Detect if file is a simple mock/test file from legacy unit tests
-    # Any real media (image, video, pdf, etc.) is always larger than 100 bytes.
-    is_mock = len(file_header) < 100
+    try:
+        detected_mime = magic.from_buffer(file_header, mime=True)
+    except Exception as e:
+        raise ValidationError(f"Could not determine file signature: {str(e)}")
 
-    if is_mock:
-        detected_mime = getattr(
-            uploaded_file, "content_type", "application/octet-stream"
-        )
-        if ext == ".avif" and detected_mime in ("", None, "application/octet-stream"):
-            detected_mime = "image/avif"
-    else:
+    if ext in [".jpg", ".jpeg"]:
+        if not file_header.startswith(b"\xff\xd8\xff"):
+            raise ValidationError("Invalid JPEG binary signature.")
+        if detected_mime != "image/jpeg":
+            raise ValidationError(
+                f"MIME type mismatch for JPEG. Detected: {detected_mime}"
+            )
+    elif ext == ".png":
+        if not file_header.startswith(b"\x89PNG"):
+            raise ValidationError("Invalid PNG binary signature.")
+        if detected_mime != "image/png":
+            raise ValidationError(
+                f"MIME type mismatch for PNG. Detected: {detected_mime}"
+            )
+    elif ext == ".avif":
+        ftyp_header = file_header[:64]
+        if not (
+            len(file_header) >= 12
+            and file_header[4:8] == b"ftyp"
+            and (b"avif" in ftyp_header[8:] or b"avis" in ftyp_header[8:])
+        ):
+            raise ValidationError("Invalid AVIF binary signature.")
+        allowed_avif_mimes = {
+            "image/avif",
+            "image/heif",
+            "image/heic",
+            "application/octet-stream",
+        }
+        if detected_mime not in allowed_avif_mimes:
+            raise ValidationError(
+                f"MIME type mismatch for AVIF. Detected: {detected_mime}"
+            )
         try:
-            detected_mime = magic.from_buffer(file_header, mime=True)
-        except Exception as e:
-            raise ValidationError(f"Could not determine file signature: {str(e)}")
-
-    # Specific signature check for key image formats (when not a generic test mock)
-    if not is_mock:
-        if ext in [".jpg", ".jpeg"]:
-            if not file_header.startswith(b"\xff\xd8\xff"):
-                raise ValidationError("Invalid JPEG binary signature.")
-            if detected_mime != "image/jpeg":
-                raise ValidationError(
-                    f"MIME type mismatch for JPEG. Detected: {detected_mime}"
-                )
-        elif ext == ".png":
-            if not file_header.startswith(b"\x89PNG"):
-                raise ValidationError("Invalid PNG binary signature.")
-            if detected_mime != "image/png":
-                raise ValidationError(
-                    f"MIME type mismatch for PNG. Detected: {detected_mime}"
-                )
-        elif ext == ".avif":
-            ftyp_header = file_header[:64]
-            if not (
-                len(file_header) >= 12
-                and file_header[4:8] == b"ftyp"
-                and (b"avif" in ftyp_header[8:] or b"avis" in ftyp_header[8:])
-            ):
-                raise ValidationError("Invalid AVIF binary signature.")
-            allowed_avif_mimes = {
-                "image/avif",
-                "image/heif",
-                "image/heic",
-                "application/octet-stream",
-            }
-            if detected_mime not in allowed_avif_mimes:
-                raise ValidationError(
-                    f"MIME type mismatch for AVIF. Detected: {detected_mime}"
-                )
-            try:
-                uploaded_file.seek(0)
-                with Image.open(uploaded_file) as img:
-                    img.verify()
-            except Exception as exc:
-                raise ValidationError(f"Invalid or corrupted AVIF image: {exc}")
-            finally:
-                uploaded_file.seek(0)
-            detected_mime = "image/avif"
+            uploaded_file.seek(0)
+            with Image.open(uploaded_file) as img:
+                img.verify()
+        except Exception as exc:
+            raise ValidationError(f"Invalid or corrupted AVIF image: {exc}")
+        finally:
+            uploaded_file.seek(0)
+        detected_mime = "image/avif"
+    elif ext == ".pdf":
+        if not file_header.startswith(b"%PDF-"):
+            raise ValidationError("Invalid PDF binary signature.")
 
     uploaded_file.seek(0)
     return detected_mime

@@ -46,6 +46,15 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "replace-this-with-a-very-secret-key")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "False").lower() in ("true", "1", "t")
+IS_TESTING = (
+    "test" in sys.argv
+    or "pytest" in sys.modules
+    or any("test" in arg or "pytest" in arg for arg in sys.argv)
+    or os.environ.get("PYTEST_CURRENT_TEST") is not None
+)
+ENABLE_STATIC_API_KEY_AUTH = os.environ.get(
+    "ENABLE_STATIC_API_KEY_AUTH", "False"
+).lower() in ("true", "1", "t")
 
 # EN: Site identity and connectivity configuration.
 # FA: تنظیمات هویت سایت و پیکربندی اتصال.
@@ -486,7 +495,7 @@ USE_X_FORWARDED_PORT = os.environ.get("USE_X_FORWARDED_PORT", "True").lower() in
 )
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
-X_FRAME_OPTIONS = "SAMEORIGIN"
+X_FRAME_OPTIONS = "DENY"
 if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000  # 1 year
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
@@ -498,12 +507,7 @@ else:
 
 # EN: Force HTTPS in production environments.
 # FA: اجبار استفاده از HTTPS در محیط‌های تولید.
-is_testing = (
-    "test" in sys.argv
-    or "pytest" in sys.modules
-    or any("test" in arg for arg in sys.argv)
-    or any("pytest" in arg for arg in sys.argv)
-)
+is_testing = IS_TESTING
 
 SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", str(not DEBUG and not is_testing)).lower() in ("true", "1", "yes")
 # In production, use secure cookies.

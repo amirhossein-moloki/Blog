@@ -47,7 +47,9 @@ class MediaViewSetTests(APITestCase):
         self.client.force_authenticate(user=self.user)
         # Optimization removed, so we just check if it's saved as-is
         uploaded_file = SimpleUploadedFile(
-            "test.mp4", b"hello world", content_type="video/mp4"
+            "test.mp4",
+            b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom",
+            content_type="video/mp4",
         )
         data = {"file": uploaded_file, "title": "Test File"}
 
@@ -140,7 +142,9 @@ class MediaServiceExtraTests(APITestCase):
         from medias.services import create_media_from_file
 
         uploaded_file = SimpleUploadedFile(
-            "test.mp4", b"fake video content", content_type="video/mp4"
+            "test.mp4",
+            b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom",
+            content_type="video/mp4",
         )
         media = create_media_from_file(uploaded_file, self.user)
         self.assertEqual(media.type, "video")
@@ -150,7 +154,7 @@ class MediaServiceExtraTests(APITestCase):
         from medias.services import create_media_from_file
 
         uploaded_file = SimpleUploadedFile(
-            "test.pdf", b"fake pdf content", content_type="application/pdf"
+            "test.pdf", b"%PDF-1.4\n%fake pdf content", content_type="application/pdf"
         )
         media = create_media_from_file(uploaded_file, self.user)
         self.assertEqual(media.type, "file")
@@ -160,7 +164,9 @@ class MediaServiceExtraTests(APITestCase):
         from medias.services import create_media_from_file
 
         uploaded_file = SimpleUploadedFile(
-            "corrupt.jpg", b"not an image", content_type="image/jpeg"
+            "corrupt.jpg",
+            b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00corrupt",
+            content_type="image/jpeg",
         )
         # convert_image_to_avif is removed
         media = create_media_from_file(uploaded_file, self.user)

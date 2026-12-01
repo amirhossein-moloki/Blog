@@ -1,3 +1,5 @@
+from django.db.models import Q
+from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 
@@ -39,9 +41,12 @@ class CommentViewSet(viewsets.ModelViewSet):
             return queryset
 
         return queryset.filter(
+            Q(article__published_at__isnull=True)
+            | Q(article__published_at__lte=timezone.now()),
             status="approved",
             article__status="published",
             article__is_active=True,
+            article__visibility__in=["public", "unlisted"],
         )
 
     def perform_create(self, serializer):

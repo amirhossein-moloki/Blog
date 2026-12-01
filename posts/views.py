@@ -1,4 +1,4 @@
-from django.db.models import Count, F, Q
+from django.db.models import Count, Q
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
@@ -673,17 +673,24 @@ class ArticleCommentViewSet(viewsets.ReadOnlyModelViewSet):
         )
         user = getattr(self.request, "user", None)
         if not _is_staff_user(user):
+            published_window = Q(article__published_at__isnull=True) | Q(
+                article__published_at__lte=timezone.now()
+            )
             if user and user.is_authenticated:
                 qs = qs.filter(
-                    Q(
-                        article__status="published",
-                        article__is_active=True,
-                        article__visibility__in=["public", "unlisted"],
+                    (
+                        published_window
+                        & Q(
+                            article__status="published",
+                            article__is_active=True,
+                            article__visibility__in=["public", "unlisted"],
+                        )
                     )
                     | Q(article__author__user=user)
                 ).distinct()
             else:
                 qs = qs.filter(
+                    published_window,
                     article__status="published",
                     article__is_active=True,
                     article__visibility__in=["public", "unlisted"],
@@ -745,6 +752,7 @@ def related_articles(request, slug):
             base_qs = base_qs.filter(
                 Q(
                     status="published",
+                    is_active=True,
                     published_at__lte=timezone.now(),
                     visibility__in=["public", "unlisted"],
                 )
@@ -753,6 +761,7 @@ def related_articles(request, slug):
         else:
             base_qs = base_qs.filter(
                 status="published",
+                is_active=True,
                 published_at__lte=timezone.now(),
                 visibility__in=["public", "unlisted"],
             )
@@ -770,6 +779,7 @@ def related_articles(request, slug):
         related = (
             Article.objects.filter(
                 status="published",
+                is_active=True,
                 published_at__lte=timezone.now(),
                 tags__in=tag_ids,
             )

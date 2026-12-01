@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 from django_ckeditor_5.fields import CKEditor5Field
 
@@ -263,10 +264,17 @@ class ArticleManager(models.Manager):
 
     def published(self):
         """
-        EN: Returns only the articles that have a 'published' status.
-        FA: فقط مقاله‌هایی که در وضعیت 'منتشر شده' (published) هستند را بازمی‌گرداند.
+        EN: Returns only active articles that are published and past their publish timestamp.
+        FA: فقط مقاله‌های فعال و منتشر شده که زمان انتشار آن‌ها فرا رسیده است را بازمی‌گرداند.
         """
-        return self.get_queryset().filter(status="published")
+        from django.utils import timezone
+
+        return self.get_queryset().filter(
+            status="published",
+            is_active=True,
+            visibility="public",
+            published_at__lte=timezone.now(),
+        )
 
     def with_translations(self, lang_code="fa"):
         """
@@ -401,6 +409,12 @@ class Article(BaseModel):
         return f"Article {self.id} by {self.author}"
 
     def save(self, *args, **kwargs):
+        if self.status == "published" and self.published_at is None:
+            self.published_at = timezone.now()
+            if kwargs.get("update_fields") is not None:
+                update_fields = set(kwargs["update_fields"])
+                update_fields.add("published_at")
+                kwargs["update_fields"] = list(update_fields)
         super().save(*args, **kwargs)
         from .services import sync_article_media
 

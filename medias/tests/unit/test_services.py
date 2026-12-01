@@ -21,7 +21,9 @@ class MediaServicesTest(TestCase):
     def test_create_media_from_file_image(self, mock_image_open, mock_url, mock_save):
         user = UserFactory()
         mock_file = SimpleUploadedFile(
-            "test.jpg", b"content", content_type="image/jpeg"
+            "test.jpg",
+            b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00",
+            content_type="image/jpeg",
         )
         mock_save.return_value = "test.jpg"
         mock_url.return_value = "http://example.com/test.jpg"

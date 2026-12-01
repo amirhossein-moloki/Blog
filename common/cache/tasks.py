@@ -189,6 +189,7 @@ def warmup_article_detail(self, article_slug):
             Article.objects.filter(
                 translations__slug=article_slug,
                 status="published",
+                is_active=True,
                 visibility__in=["public", "unlisted"],
                 published_at__lte=timezone.now(),
             )

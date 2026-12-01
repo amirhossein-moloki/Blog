@@ -129,9 +129,26 @@ def publish_scheduled_articles():
     )
 
     if articles_to_publish.exists():
+        slugs = list(
+            articles_to_publish.values_list("translations__slug", flat=True)
+        )
         num_published = articles_to_publish.update(
             status="published", published_at=F("scheduled_at"), scheduled_at=None
         )
+        try:
+            from common.cache import cache_manager
+
+            cache_manager.remove_by_version("articles")
+            cache_manager.remove_by_version("latest_articles")
+            cache_manager.remove_by_version("homepage")
+            cache_manager.remove_by_version("counts")
+            for slug in slugs:
+                if slug:
+                    cache_manager.invalidation.invalidate_tag(
+                        f"article_detail:{slug}"
+                    )
+        except Exception as e:
+            logger.warning(f"Failed to invalidate cache after scheduled publish: {e}")
         logger.info(f"Successfully published {num_published} scheduled articles.")
     else:
         logger.info("No scheduled articles to publish.")
@@ -261,25 +278,64 @@ def validate_and_sanitize_blocks(blocks, language_code="en"):
                 )
         seen_levels.add(lvl)
 
-    # 7. HTML Sanitization on all text inputs using BeautifulSoup
+    # 7. HTML Sanitization and URL scheme hardening on all text inputs using BeautifulSoup
+    DANGEROUS_SCHEMES = ("javascript:", "vbscript:", "data:text/html")
+
+    def _is_unsafe_url(raw_val: str) -> bool:
+        compact = "".join(ch for ch in raw_val if not ch.isspace() and ord(ch) >= 32).lower()
+        return any(compact.startswith(scheme) for scheme in DANGEROUS_SCHEMES) or (
+            compact.startswith("data:") and not compact.startswith("data:image/")
+        )
+
     def sanitize_dict(d):
         for k, v in d.items():
             if isinstance(v, str):
                 if "<" in v or ">" in v:
                     soup = BeautifulSoup(v, "html.parser")
-                    for bad_tag in soup(["script", "style", "embed", "object"]):
+                    for bad_tag in soup(
+                        [
+                            "script",
+                            "style",
+                            "iframe",
+                            "object",
+                            "embed",
+                            "svg",
+                            "math",
+                            "meta",
+                            "base",
+                            "form",
+                            "link",
+                            "noscript",
+                            "template",
+                        ]
+                    ):
                         bad_tag.decompose()
                     for tag in soup.find_all(True):
-                        bad_attrs = [
-                            attr
-                            for attr in tag.attrs
-                            if attr.startswith("on")
-                            or attr == "src"
-                            and "javascript:" in tag[attr]
-                        ]
+                        bad_attrs = []
+                        for attr, attr_val in tag.attrs.items():
+                            attr_lower = str(attr).lower()
+                            val_str = (
+                                " ".join(str(x) for x in attr_val)
+                                if isinstance(attr_val, (list, tuple))
+                                else str(attr_val)
+                            )
+                            if attr_lower.startswith("on") or attr_lower == "srcdoc":
+                                bad_attrs.append(attr)
+                            elif attr_lower in (
+                                "href",
+                                "src",
+                                "xlink:href",
+                                "action",
+                                "formaction",
+                                "poster",
+                            ) and _is_unsafe_url(val_str):
+                                bad_attrs.append(attr)
                         for attr in bad_attrs:
                             del tag[attr]
-                    d[k] = str(soup)
+                    cleaned = str(soup)
+                    d[k] = "" if _is_unsafe_url(cleaned) else cleaned
+                elif _is_unsafe_url(v):
+                    d[k] = ""
             elif isinstance(v, dict):
                 sanitize_dict(v)
             elif isinstance(v, list):

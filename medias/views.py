@@ -1,6 +1,8 @@
 from django.core.files.storage import default_storage
-from django.http import FileResponse
+from django.db.models import Q
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -79,16 +81,27 @@ class MediaViewSet(viewsets.ModelViewSet):
 
         # 6. Sorting: ?ordering=-created_at, size, title
         ordering = self.request.query_params.get("ordering") or "-created_at"
-        # Map requested order fields
-        order_fields = []
-        for term in ordering.split(","):
-            term = term.strip()
-            if term == "size":
-                order_fields.append("size_bytes")
-            elif term == "-size":
-                order_fields.append("-size_bytes")
-            else:
-                order_fields.append(term)
+        allowed_ordering = {
+            "created_at": "created_at",
+            "-created_at": "-created_at",
+            "updated_at": "updated_at",
+            "-updated_at": "-updated_at",
+            "size": "size_bytes",
+            "-size": "-size_bytes",
+            "size_bytes": "size_bytes",
+            "-size_bytes": "-size_bytes",
+            "title": "title",
+            "-title": "-title",
+            "type": "type",
+            "-type": "-type",
+        }
+        order_fields = [
+            allowed_ordering[t.strip()]
+            for t in ordering.split(",")
+            if t.strip() in allowed_ordering
+        ]
+        if not order_fields:
+            order_fields = ["-created_at"]
 
         queryset = queryset.order_by(*order_fields)
         return queryset
@@ -172,6 +185,7 @@ class MediaViewSet(viewsets.ModelViewSet):
         FA: یک رسانه حذف شده به صورت نرم را بازیابی می‌کند.
         """
         media = get_object_or_404(Media, pk=pk)
+        self.check_object_permissions(request, media)
         from .services import MediaDeletionService
 
         MediaDeletionService.restore(media)
@@ -184,6 +198,7 @@ class MediaViewSet(viewsets.ModelViewSet):
         FA: به طور فیزیکی و همیشگی فایل و رکورد دیتابیس را حذف می‌کند.
         """
         media = get_object_or_404(Media, pk=pk)
+        self.check_object_permissions(request, media)
         from .services import MediaDeletionService
 
         MediaDeletionService.hard_delete(media)
@@ -194,10 +209,55 @@ class MediaViewSet(viewsets.ModelViewSet):
 
 def download_media(request, media_id):
     """
-    EN: View function to download a media file by its ID.
-    FA: تابع View برای دانلود یک فایل رسانه با استفاده از شناسه آن.
+    EN: View function to download a media file by its ID with visibility & safety headers.
+    FA: تابع View برای دانلود امن یک فایل رسانه با بررسی وضعیت انتشار و هدرهای امنیتی.
     """
     media = get_object_or_404(Media, pk=media_id)
+    user = getattr(request, "user", None)
+    is_authenticated = bool(user and user.is_authenticated)
+    is_staff = bool(is_authenticated and user.is_staff)
+    is_owner = bool(is_authenticated and media.uploaded_by_id == user.id)
+
+    if media.is_deleted or not media.is_active:
+        if not is_staff:
+            raise Http404("Media not found.")
+
+    if not (is_staff or is_owner):
+        if media.status != "Ready":
+            raise Http404("Media not found.")
+
+        published_article_filter = (
+            Q(published_at__isnull=True) | Q(published_at__lte=timezone.now())
+        ) & Q(
+            status="published",
+            is_active=True,
+            visibility__in=["public", "unlisted"],
+        )
+
+        has_any_article_link = (
+            media.article_covers.exists()
+            or media.article_og_images.exists()
+            or media.article_attachments.exists()
+        )
+        if has_any_article_link:
+            has_published_article = (
+                media.article_covers.filter(published_article_filter).exists()
+                or media.article_og_images.filter(published_article_filter).exists()
+                or media.article_attachments.filter(
+                    article__status="published",
+                    article__is_active=True,
+                    article__visibility__in=["public", "unlisted"],
+                )
+                .filter(
+                    Q(article__published_at__isnull=True)
+                    | Q(article__published_at__lte=timezone.now())
+                )
+                .exists()
+            )
+            if not has_published_article:
+                raise Http404("Media not found.")
+
     file = default_storage.open(media.storage_key, "rb")
     response = FileResponse(file, as_attachment=True, filename=media.title)
+    response["X-Content-Type-Options"] = "nosniff"
     return response

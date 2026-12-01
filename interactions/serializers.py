@@ -1,4 +1,6 @@
+from bs4 import BeautifulSoup
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from jalali_date import datetime2jalali
 from rest_framework import serializers
 
@@ -46,6 +48,55 @@ class CommentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Comment
         fields = ("id", "article", "user", "parent", "content", "created_at", "status")
+        read_only_fields = ("id", "user", "status", "created_at", "updated_at")
+
+    def validate_content(self, value):
+        soup = BeautifulSoup(value or "", "html.parser")
+        for tag in soup(["script", "style", "svg", "iframe", "object", "embed"]):
+            tag.decompose()
+        cleaned = soup.get_text(" ", strip=True)
+        if not cleaned:
+            raise serializers.ValidationError("Comment content cannot be empty.")
+        return cleaned
+
+    def validate(self, attrs):
+        article = attrs.get("article") or getattr(self.instance, "article", None)
+        if article is None:
+            raise serializers.ValidationError({"article": "Target article is required."})
+
+        is_future_scheduled = (
+            article.published_at is not None and article.published_at > timezone.now()
+        )
+        if (
+            article.status != "published"
+            or not article.is_active
+            or article.visibility not in ("public", "unlisted")
+            or is_future_scheduled
+        ):
+            raise serializers.ValidationError(
+                {"article": "Comments are only allowed on published, active articles."}
+            )
+
+        parent = attrs.get("parent")
+        if parent is not None:
+            if parent.article_id != article.id:
+                raise serializers.ValidationError(
+                    {"parent": "Parent comment must belong to the same article."}
+                )
+            req = self.context.get("request") if isinstance(self.context, dict) else None
+            req_user = getattr(req, "user", None)
+            is_self_pending = (
+                parent.status == "pending"
+                and req_user is not None
+                and req_user.is_authenticated
+                and (req_user.is_staff or req_user.id == parent.user_id)
+            )
+            if parent.status != "approved" and not is_self_pending:
+                raise serializers.ValidationError(
+                    {"parent": "Replies are only allowed on approved comments."}
+                )
+
+        return attrs
 
 
 class CommentListSerializer(serializers.ModelSerializer):
