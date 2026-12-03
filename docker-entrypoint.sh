@@ -39,11 +39,11 @@ if [ "${BLOG_SERVER_MODE:-wsgi}" = "asgi" ]; then
   exec daphne -b 0.0.0.0 -p 8000 blog.asgi:application
 fi
 
-echo "Starting multi-worker Gunicorn server (workers=${GUNICORN_WORKERS:-3}, threads=${GUNICORN_THREADS:-2})..."
+echo "Starting multi-worker Gunicorn server (workers=${GUNICORN_WORKERS:-3}, threads=${GUNICORN_THREADS:-4})..."
 exec gunicorn blog.wsgi:application \
   --bind 0.0.0.0:8000 \
   --workers "${GUNICORN_WORKERS:-3}" \
-  --threads "${GUNICORN_THREADS:-2}" \
+  --threads "${GUNICORN_THREADS:-4}" \
   --worker-class gthread \
   --timeout "${GUNICORN_TIMEOUT:-60}" \
   --graceful-timeout 30 \

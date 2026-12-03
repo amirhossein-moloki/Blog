@@ -127,7 +127,7 @@ AUTHENTICATION_BACKENDS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "common.middleware.BDRMaintenanceMiddleware",
-    "whitenoise.middleware.WhiteNoiseMiddleware",
+    *(["whitenoise.middleware.WhiteNoiseMiddleware"] if DEBUG else []),
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
@@ -427,8 +427,9 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
     "DEFAULT_RENDERER_CLASSES": (
-        "common.renderers.StandardResponseRenderer",
-        "rest_framework.renderers.BrowsableAPIRenderer",
+        ("common.renderers.StandardResponseRenderer", "rest_framework.renderers.BrowsableAPIRenderer")
+        if DEBUG
+        else ("common.renderers.StandardResponseRenderer",)
     ),
     "EXCEPTION_HANDLER": "common.exceptions.custom_exception_handler",
 }

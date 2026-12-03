@@ -4,7 +4,11 @@ FA: ردیاب‌های ابطال کش بر اساس نسخه، برچسب‌ه
 """
 
 import logging
+import threading
+import time
 from typing import Any, Dict, List, Optional, Tuple
+
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +33,9 @@ class InvalidationManager:
         FA: مقداردهی اولیه مدیریت ابطال با یک موتور کش.
         """
         self.cache_client = cache_client
+        self._local_lock = threading.Lock()
+        self._local_versions: Dict[str, Tuple[int, float]] = {}
+        self._local_ttl_sec = 1.0
 
     def _get_version_key(self, group: str) -> str:
         """
@@ -85,8 +92,10 @@ class InvalidationManager:
             )
             new_version = 2  # EN: Safe fallback
 
-        # EN: Invalidate parent dependencies in the graph
+        # EN: Invalidate local version cache and parent dependencies in the graph
         # FA: ابطال وابستگی‌های والد در گراف
+        with self._local_lock:
+            self._local_versions.pop(key, None)
         self._invalidate_dependencies(group)
         return new_version
 
@@ -121,18 +130,47 @@ class InvalidationManager:
         if not keys:
             return 1, {}
 
+        use_local = not getattr(settings, "IS_TESTING", False)
+        now = time.monotonic()
         values_map: Dict[str, Any] = {}
-        try:
-            if hasattr(self.cache_client, "get_many"):
-                values_map = self.cache_client.get_many(keys) or {}
-            else:
-                for key in keys:
-                    val = self.cache_client.get(key)
-                    if val is not None:
-                        values_map[key] = val
-        except Exception as e:
-            logger.warning(f"Error batch-fetching cache versions: {e}")
-            return 1, {tag: 1 for tag in tags}
+        missing_keys: List[str] = []
+
+        if use_local:
+            with self._local_lock:
+                for k in keys:
+                    entry = self._local_versions.get(k)
+                    if entry is not None and now < entry[1]:
+                        values_map[k] = entry[0]
+                    else:
+                        missing_keys.append(k)
+        else:
+            missing_keys = keys
+
+        if missing_keys:
+            fetched: Dict[str, Any] = {}
+            try:
+                if hasattr(self.cache_client, "get_many"):
+                    fetched = self.cache_client.get_many(missing_keys) or {}
+                else:
+                    for key in missing_keys:
+                        val = self.cache_client.get(key)
+                        if val is not None:
+                            fetched[key] = val
+            except Exception as e:
+                logger.warning(f"Error batch-fetching cache versions: {e}")
+                return 1, {tag: 1 for tag in tags}
+
+            values_map.update(fetched)
+            if use_local:
+                exp = time.monotonic() + self._local_ttl_sec
+                with self._local_lock:
+                    for k in missing_keys:
+                        raw_v = fetched.get(k)
+                        try:
+                            parsed_v = int(raw_v) if raw_v is not None else 1
+                        except (TypeError, ValueError):
+                            parsed_v = 1
+                        self._local_versions[k] = (parsed_v, exp)
 
         group_version = 1
         if group_key and values_map.get(group_key) is not None:
@@ -179,6 +217,8 @@ class InvalidationManager:
 
         # EN: If tag is a dependency of another group, invalidate that group too
         # FA: اگر تگ وابستگی گروه دیگری است، آن گروه را نیز ابطال کن
+        with self._local_lock:
+            self._local_versions.pop(key, None)
         self._invalidate_dependencies(tag)
         return new_version
 

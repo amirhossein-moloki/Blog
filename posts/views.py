@@ -187,7 +187,9 @@ class ArticleViewSet(DynamicSerializerViewMixin, viewsets.ModelViewSet):
             soft_ttl_sec=300,
             hard_ttl_sec=900,
         )
-        return _set_public_cache_headers(request, Response(data), 120, 300, 600)
+        resp = Response(data)
+        resp._cache_key_hint = cache_key
+        return _set_public_cache_headers(request, resp, 120, 300, 600)
 
     def get_queryset(self):
         """
@@ -421,7 +423,9 @@ class ArticleViewSet(DynamicSerializerViewMixin, viewsets.ModelViewSet):
         if article_id:
             buffer_article_view_count(article_id)
 
-        return _set_public_cache_headers(request, Response(data), 120, 300, 600)
+        resp = Response(data)
+        resp._cache_key_hint = cache_key
+        return _set_public_cache_headers(request, resp, 120, 300, 600)
 
     @action(detail=True, methods=["get"])
     def similar(self, request, slug=None):
@@ -485,7 +489,9 @@ class ArticleViewSet(DynamicSerializerViewMixin, viewsets.ModelViewSet):
             soft_ttl_sec=300,
             hard_ttl_sec=900,
         )
-        return _set_public_cache_headers(request, Response(data), 120, 300, 600)
+        resp = Response(data)
+        resp._cache_key_hint = cache_key
+        return _set_public_cache_headers(request, resp, 120, 300, 600)
 
     @action(detail=True, methods=["get"], url_path="same-category")
     def same_category(self, request, slug=None):
@@ -565,7 +571,9 @@ class ArticleViewSet(DynamicSerializerViewMixin, viewsets.ModelViewSet):
             soft_ttl_sec=300,
             hard_ttl_sec=900,
         )
-        return _set_public_cache_headers(request, Response(data), 120, 300, 600)
+        resp = Response(data)
+        resp._cache_key_hint = cache_key
+        return _set_public_cache_headers(request, resp, 120, 300, 600)
 
     @action(detail=False, methods=["get"], url_path="block-definitions")
     def block_definitions(self, request):
@@ -636,7 +644,9 @@ class ArticleViewSet(DynamicSerializerViewMixin, viewsets.ModelViewSet):
         if isinstance(data, dict) and data.get("_negative_cache_", False):
             raise NotFound(data.get("detail", "No article was found with this slug."))
 
-        return _set_public_cache_headers(request, Response(data), 120, 300, 600)
+        resp = Response(data)
+        resp._cache_key_hint = cache_key
+        return _set_public_cache_headers(request, resp, 120, 300, 600)
 
 
 @extend_schema(
@@ -881,7 +891,9 @@ class CategoryViewSet(PkOrSlugLookupMixin, viewsets.ModelViewSet):
             soft_ttl_sec=86400,
             hard_ttl_sec=604800,
         )
-        return _set_public_cache_headers(request, Response(data), 300, 900, 1800)
+        resp = Response(data)
+        resp._cache_key_hint = cache_key
+        return _set_public_cache_headers(request, resp, 300, 900, 1800)
 
 
 @_id_or_slug_schema_decorator("tag")
@@ -919,7 +931,9 @@ class TagViewSet(PkOrSlugLookupMixin, viewsets.ModelViewSet):
             soft_ttl_sec=86400,
             hard_ttl_sec=604800,
         )
-        return _set_public_cache_headers(request, Response(data), 300, 900, 1800)
+        resp = Response(data)
+        resp._cache_key_hint = cache_key
+        return _set_public_cache_headers(request, resp, 300, 900, 1800)
 
 
 class SeriesViewSet(viewsets.ModelViewSet):
@@ -1058,4 +1072,6 @@ def content_counts(request):
         soft_ttl_sec=300,
         hard_ttl_sec=900,
     )
-    return _set_public_cache_headers(request, Response(data), 300, 600, 900)
+    resp = Response(data)
+    resp._cache_key_hint = cache_key
+    return _set_public_cache_headers(request, resp, 300, 600, 900)

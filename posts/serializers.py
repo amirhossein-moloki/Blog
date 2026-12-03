@@ -456,7 +456,17 @@ class ArticleDetailSerializer(ContentNormalizationMixin, ArticleListSerializer):
             and getattr(user, "is_authenticated", False)
             and getattr(user, "is_staff", False)
         )
-        qs = obj.related_articles.all()
+        lang = request.query_params.get("lang", "fa") if request else "fa"
+        qs = (
+            Article.objects.with_translations(lang)
+            .filter(id__in=obj.related_articles.values("id"))
+            .select_related("author__avatar", "category", "cover_image")
+            .prefetch_related(
+                "author__avatar__variants",
+                "cover_image__variants",
+                "tags",
+            )
+        )
         if not is_staff:
             qs = qs.filter(
                 status="published",

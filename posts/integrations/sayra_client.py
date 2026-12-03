@@ -124,6 +124,23 @@ def _fetch_with_cache_and_fallback(
             "fetched_at": cached_fresh.get("fetched_at"),
         }
 
+    use_circuit_breaker = not getattr(settings, "IS_TESTING", False)
+    if use_circuit_breaker and cache.get("sayra:circuit_open"):
+        stale_entry = cache.get(stale_key)
+        if isinstance(stale_entry, dict) and "payload" in stale_entry:
+            return {
+                "payload": stale_entry["payload"],
+                "source": "stale_cache",
+                "is_stale": True,
+                "fetched_at": stale_entry.get("fetched_at"),
+            }
+        return {
+            "payload": None,
+            "source": "unavailable",
+            "is_stale": True,
+            "fetched_at": None,
+        }
+
     lock_key = f"sayra_client:{_hash_params(kind, params)}"
     lock = DistributedLock(cache_manager._get_raw_client(), lock_key)
     acquired = lock.acquire(expire_sec=10, timeout_sec=2)
@@ -178,6 +195,8 @@ def _fetch_with_cache_and_fallback(
         logger.warning(
             f"Sayra API fetch failed ({kind}), checking stale fallback: {exc}"
         )
+        if use_circuit_breaker:
+            cache.set("sayra:circuit_open", 1, timeout=15)
         stale_entry = cache.get(stale_key)
         if isinstance(stale_entry, dict) and "payload" in stale_entry:
             return {

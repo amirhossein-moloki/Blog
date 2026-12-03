@@ -7,6 +7,8 @@ import fcntl
 import json
 import logging
 import os
+import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -26,6 +28,10 @@ class MaintenanceLockManager:
         self.redis_lock_key = "bdr:maintenance:lock"
         self.local_lock_path = Path(settings.BASE_DIR) / "bdr" / "maintenance.lock"
         self._local_lock_fd = None
+        self._cache_lock = threading.Lock()
+        self._cached_is_locked = None
+        self._cached_until = 0.0
+        self._cache_ttl_sec = 1.0
 
         # Detect Redis and setup connection client
         if getattr(settings, "USE_REDIS", False) and getattr(
@@ -145,6 +151,21 @@ class MaintenanceLockManager:
         EN: Detects if either primary Redis lock or local file fallback is currently active.
         FA: بررسی زنده بودن قفل در هر یک از لایه‌های ردیس یا قفل محلی فایل.
         """
+        use_cache = not getattr(settings, "IS_TESTING", False)
+        if use_cache:
+            now = time.monotonic()
+            with self._cache_lock:
+                if self._cached_is_locked is not None and now < self._cached_until:
+                    return self._cached_is_locked
+
+        locked = self._check_locked_uncached()
+        if use_cache:
+            with self._cache_lock:
+                self._cached_is_locked = locked
+                self._cached_until = time.monotonic() + self._cache_ttl_sec
+        return locked
+
+    def _check_locked_uncached(self) -> bool:
         if self.redis_client:
             try:
                 if self.redis_client.exists(self.redis_lock_key):

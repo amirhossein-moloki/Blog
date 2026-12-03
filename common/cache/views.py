@@ -5,6 +5,7 @@ FA: نماهای بررسی سلامت برای کش، ردیس و مدیریت 
 
 import logging
 import time
+import uuid
 
 from django.core.cache import caches
 from django.http import JsonResponse
@@ -26,20 +27,20 @@ class CacheHealthView(View):
         start_time = time.time()
         try:
             django_cache = caches["default"]
-            test_key = "project:v1:health:cache_test"
+            test_key = f"project:v1:health:cache_test:{uuid.uuid4().hex}"
             test_val = "healthy_status"
 
             # EN: Test write
             # FA: تست نوشتن
             django_cache.set(test_key, test_val, timeout=5)
-
-            # EN: Test read
-            # FA: تست خواندن
-            read_val = django_cache.get(test_key)
-
-            # EN: Test delete
-            # FA: تست حذف
-            django_cache.delete(test_key)
+            try:
+                # EN: Test read
+                # FA: تست خواندن
+                read_val = django_cache.get(test_key)
+            finally:
+                # EN: Test delete (guaranteed cleanup)
+                # FA: تست حذف
+                django_cache.delete(test_key)
 
             duration = (time.time() - start_time) * 1000.0
 

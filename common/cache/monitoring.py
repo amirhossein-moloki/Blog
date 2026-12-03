@@ -32,17 +32,28 @@ class MetricsTracker:
         self._total_celery_execution_time = 0.0
         self._celery_execution_count = 0
         self._lock = threading.Lock()
+        self._local = threading.local()
+        self._thread_buckets = []
+
+    def _get_bucket(self) -> Dict[str, Any]:
+        bucket = getattr(self._local, "bucket", None)
+        if bucket is None:
+            bucket = {"hits": 0, "lookups": 0, "lookup_time": 0.0, "commands": 0}
+            self._local.bucket = bucket
+            with self._lock:
+                self._thread_buckets.append(bucket)
+        return bucket
 
     def record_hit(self, lookup_time_ms: float) -> None:
         """
-        EN: Records a cache hit and its lookup duration in milliseconds.
+        EN: Records a cache hit and its lookup duration in milliseconds (lock-free per-thread bucket).
         FA: ثبت یک برخورد کش (Hit) و زمان جستجوی آن به میلی‌ثانیه.
         """
-        with self._lock:
-            self._hits += 1
-            self._lookups_count += 1
-            self._total_lookup_time += lookup_time_ms
-            self._commands_count += 1
+        b = self._get_bucket()
+        b["hits"] += 1
+        b["lookups"] += 1
+        b["lookup_time"] += lookup_time_ms
+        b["commands"] += 1
 
     def record_miss(self, lookup_time_ms: float, key: str) -> None:
         """
@@ -109,11 +120,10 @@ class MetricsTracker:
 
     def record_command(self) -> None:
         """
-        EN: Increments general Redis/cache operation counter.
+        EN: Increments general Redis/cache operation counter (lock-free per-thread bucket).
         FA: افزایش شمارنده کل دستورات فرستاده شده به کش.
         """
-        with self._lock:
-            self._commands_count += 1
+        self._get_bucket()["commands"] += 1
 
     def get_local_metrics(self) -> Dict[str, Any]:
         """
@@ -121,13 +131,14 @@ class MetricsTracker:
         FA: آمار تجمیع‌شده محلی کش را به صورت ایمن بازمی‌گرداند.
         """
         with self._lock:
-            total = self._hits + self._misses
-            hit_ratio = (self._hits / total) if total > 0 else 0.0
-            avg_lookup = (
-                (self._total_lookup_time / self._lookups_count)
-                if self._lookups_count > 0
-                else 0.0
-            )
+            hits = self._hits + sum(b["hits"] for b in self._thread_buckets)
+            lookups = self._lookups_count + sum(b["lookups"] for b in self._thread_buckets)
+            lookup_time = self._total_lookup_time + sum(b["lookup_time"] for b in self._thread_buckets)
+            commands = self._commands_count + sum(b["commands"] for b in self._thread_buckets)
+
+            total = hits + self._misses
+            hit_ratio = (hits / total) if total > 0 else 0.0
+            avg_lookup = (lookup_time / lookups) if lookups > 0 else 0.0
             avg_rebuild = (
                 (self._total_rebuild_time / self._rebuilds_count)
                 if self._rebuilds_count > 0
@@ -147,7 +158,7 @@ class MetricsTracker:
             )
 
             return {
-                "hits_count": self._hits,
+                "hits_count": hits,
                 "misses_count": self._misses,
                 "hit_ratio": round(hit_ratio, 4),
                 "hit_rate_percentage": round(hit_ratio * 100, 2),
@@ -161,7 +172,7 @@ class MetricsTracker:
                 "warmup_success_count": self._warmup_success,
                 "warmup_failure_count": self._warmup_failure,
                 "average_celery_execution_time_sec": round(avg_celery, 4),
-                "commands_count": self._commands_count,
+                "commands_count": commands,
                 "top_missed_keys": dict(sorted_missed),
             }
 
