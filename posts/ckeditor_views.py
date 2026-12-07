@@ -11,6 +11,9 @@ from medias.models import Media
 
 ALLOWED_CKEDITOR_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 ALLOWED_CKEDITOR_IMAGE_FORMATS = {"JPEG", "PNG", "GIF", "WEBP"}
+FORMAT_TO_EXTENSION = {"JPEG": ".jpg", "PNG": ".png", "GIF": ".gif", "WEBP": ".webp"}
+MAX_CKEDITOR_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_CKEDITOR_IMAGE_PIXELS = 40_000_000
 
 
 @login_required
@@ -32,6 +35,11 @@ def ckeditor_upload_view(request):
     if not uploaded_file:
         return JsonResponse({"error": "Invalid request."}, status=400)
 
+    if getattr(uploaded_file, "size", 0) > MAX_CKEDITOR_IMAGE_BYTES:
+        return JsonResponse(
+            {"error": "Image file exceeds 10 MB limit."}, status=413
+        )
+
     ext = os.path.splitext(uploaded_file.name or "")[1].lower()
     if ext not in ALLOWED_CKEDITOR_IMAGE_EXTENSIONS:
         return JsonResponse(
@@ -52,6 +60,11 @@ def ckeditor_upload_view(request):
     try:
         uploaded_file.seek(0)
         with Image.open(uploaded_file) as img:
+            width, height = img.size
+            if width * height > MAX_CKEDITOR_IMAGE_PIXELS:
+                return JsonResponse(
+                    {"error": "Image resolution exceeds safe limits."}, status=400
+                )
             img.verify()
             img_format = (img.format or "").upper()
         if img_format not in ALLOWED_CKEDITOR_IMAGE_FORMATS:
@@ -59,6 +72,11 @@ def ckeditor_upload_view(request):
                 {"error": "Unsupported or potentially unsafe image format."},
                 status=400,
             )
+        safe_stem = (
+            os.path.splitext(os.path.basename(uploaded_file.name or "image"))[0]
+            or "image"
+        )
+        uploaded_file.name = f"{safe_stem}{FORMAT_TO_EXTENSION[img_format]}"
     except (UnidentifiedImageError, OSError, ValueError):
         return JsonResponse(
             {"error": "The uploaded file is not a valid image."}, status=400

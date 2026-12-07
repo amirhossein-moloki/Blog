@@ -752,6 +752,20 @@ class ArticleCreateUpdateSerializer(
                 raise serializers.ValidationError(e.message_dict)
             raise serializers.ValidationError(e.message)
 
+    def validate_content(self, value):
+        if value is None:
+            return value
+        from posts.services import sanitize_html_string
+
+        return sanitize_html_string(value)
+
+    def validate_excerpt(self, value):
+        if value is None:
+            return value
+        from posts.services import sanitize_html_string
+
+        return sanitize_html_string(value)
+
     def _handle_publication_date(self, validated_data):
         """
         EN:

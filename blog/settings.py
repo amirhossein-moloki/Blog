@@ -52,6 +52,21 @@ IS_TESTING = (
     or any("test" in arg or "pytest" in arg for arg in sys.argv)
     or os.environ.get("PYTEST_CURRENT_TEST") is not None
 )
+ENABLE_SILK = os.environ.get("ENABLE_SILK", "False").lower() in (
+    "true",
+    "1",
+    "t",
+)
+
+if not DEBUG and not IS_TESTING:
+    if (
+        not SECRET_KEY
+        or SECRET_KEY == "replace-this-with-a-very-secret-key"
+        or len(SECRET_KEY) < 32
+    ):
+        raise RuntimeError(
+            "CRITICAL: SECRET_KEY must be set to a strong >=32-char value when DEBUG=False."
+        )
 ENABLE_STATIC_API_KEY_AUTH = os.environ.get(
     "ENABLE_STATIC_API_KEY_AUTH", "False"
 ).lower() in ("true", "1", "t")
@@ -100,11 +115,11 @@ INSTALLED_APPS = [
     "axes",
     "django_celery_results",
     "djoser",
-    "sslserver",
+    *(["sslserver"] if DEBUG else []),
     "guardian",
     "simple_history",
     "import_export",
-    "silk",
+    *(["silk"] if (DEBUG or ENABLE_SILK) and not IS_TESTING else []),
     "django_select2",
     "jalali_date",
     "tempus_dominus",
@@ -515,11 +530,6 @@ SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", str(not DEBUG and no
 SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", str(not DEBUG and not is_testing)).lower() in ("true", "1", "yes")
 CSRF_COOKIE_SECURE = os.environ.get("CSRF_COOKIE_SECURE", str(not DEBUG and not is_testing)).lower() in ("true", "1", "yes")
 
-ENABLE_SILK = os.environ.get("ENABLE_SILK", "False").lower() in (
-    "true",
-    "1",
-    "t",
-)
 if (DEBUG or ENABLE_SILK) and not is_testing:
     MIDDLEWARE.insert(2, "silk.middleware.SilkyMiddleware")
 
@@ -756,5 +766,5 @@ SAYRA_WEBHOOK_MAX_SKEW_SECONDS = int(
 NEXT_REVALIDATE_URL = os.environ.get("NEXT_REVALIDATE_URL", "").strip()
 NEXT_REVALIDATION_SECRET = os.environ.get("NEXT_REVALIDATION_SECRET", "").strip()
 SITE_PUBLIC_URL = os.environ.get(
-    "SITE_PUBLIC_URL", "https://www.sayra-booking.ir"
+    "SITE_PUBLIC_URL", "https://reza-abzar.ir"
 ).rstrip("/")

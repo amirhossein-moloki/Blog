@@ -21,6 +21,78 @@ ARTICLE_VIEW_BUFFER_HASH = "posts:article_views:pending"
 ARTICLE_VIEW_FALLBACK_IDS_KEY = "posts:article_views:fallback_ids"
 
 
+DANGEROUS_HTML_SCHEMES = ("javascript:", "vbscript:", "data:text/html")
+ALLOWED_DATA_IMAGE_PREFIXES = (
+    "data:image/png",
+    "data:image/jpeg",
+    "data:image/jpg",
+    "data:image/webp",
+    "data:image/gif",
+)
+
+
+def _is_unsafe_html_url(raw_val: str) -> bool:
+    compact = "".join(
+        ch for ch in str(raw_val or "") if not ch.isspace() and ord(ch) >= 32
+    ).lower()
+    if any(compact.startswith(scheme) for scheme in DANGEROUS_HTML_SCHEMES):
+        return True
+    if compact.startswith("data:"):
+        return not any(compact.startswith(p) for p in ALLOWED_DATA_IMAGE_PREFIXES)
+    return False
+
+
+def sanitize_html_string(raw_val: str) -> str:
+    """Strips dangerous tags, event handlers, and unsafe URLs from HTML fragments."""
+    if not isinstance(raw_val, str) or not raw_val:
+        return raw_val
+    if "<" in raw_val or ">" in raw_val:
+        soup = BeautifulSoup(raw_val, "html.parser")
+        for bad_tag in soup(
+            [
+                "script",
+                "style",
+                "iframe",
+                "object",
+                "embed",
+                "svg",
+                "math",
+                "meta",
+                "base",
+                "form",
+                "link",
+                "noscript",
+                "template",
+            ]
+        ):
+            bad_tag.decompose()
+        for tag in soup.find_all(True):
+            bad_attrs = []
+            for attr, attr_val in tag.attrs.items():
+                attr_lower = str(attr).lower()
+                val_str = (
+                    " ".join(str(x) for x in attr_val)
+                    if isinstance(attr_val, (list, tuple))
+                    else str(attr_val)
+                )
+                if attr_lower.startswith("on") or attr_lower == "srcdoc":
+                    bad_attrs.append(attr)
+                elif attr_lower in (
+                    "href",
+                    "src",
+                    "xlink:href",
+                    "action",
+                    "formaction",
+                    "poster",
+                ) and _is_unsafe_html_url(val_str):
+                    bad_attrs.append(attr)
+            for attr in bad_attrs:
+                del tag[attr]
+        cleaned = str(soup)
+        return "" if _is_unsafe_html_url(cleaned) else cleaned
+    return "" if _is_unsafe_html_url(raw_val) else raw_val
+
+
 def increment_article_view_count(article_id):
     """
     EN: Asynchronously increments the view count for a specific article.
@@ -278,64 +350,11 @@ def validate_and_sanitize_blocks(blocks, language_code="en"):
                 )
         seen_levels.add(lvl)
 
-    # 7. HTML Sanitization and URL scheme hardening on all text inputs using BeautifulSoup
-    DANGEROUS_SCHEMES = ("javascript:", "vbscript:", "data:text/html")
-
-    def _is_unsafe_url(raw_val: str) -> bool:
-        compact = "".join(ch for ch in raw_val if not ch.isspace() and ord(ch) >= 32).lower()
-        return any(compact.startswith(scheme) for scheme in DANGEROUS_SCHEMES) or (
-            compact.startswith("data:") and not compact.startswith("data:image/")
-        )
-
+    # 7. HTML Sanitization and URL scheme hardening on all text inputs using shared sanitizer
     def sanitize_dict(d):
         for k, v in d.items():
             if isinstance(v, str):
-                if "<" in v or ">" in v:
-                    soup = BeautifulSoup(v, "html.parser")
-                    for bad_tag in soup(
-                        [
-                            "script",
-                            "style",
-                            "iframe",
-                            "object",
-                            "embed",
-                            "svg",
-                            "math",
-                            "meta",
-                            "base",
-                            "form",
-                            "link",
-                            "noscript",
-                            "template",
-                        ]
-                    ):
-                        bad_tag.decompose()
-                    for tag in soup.find_all(True):
-                        bad_attrs = []
-                        for attr, attr_val in tag.attrs.items():
-                            attr_lower = str(attr).lower()
-                            val_str = (
-                                " ".join(str(x) for x in attr_val)
-                                if isinstance(attr_val, (list, tuple))
-                                else str(attr_val)
-                            )
-                            if attr_lower.startswith("on") or attr_lower == "srcdoc":
-                                bad_attrs.append(attr)
-                            elif attr_lower in (
-                                "href",
-                                "src",
-                                "xlink:href",
-                                "action",
-                                "formaction",
-                                "poster",
-                            ) and _is_unsafe_url(val_str):
-                                bad_attrs.append(attr)
-                        for attr in bad_attrs:
-                            del tag[attr]
-                    cleaned = str(soup)
-                    d[k] = "" if _is_unsafe_url(cleaned) else cleaned
-                elif _is_unsafe_url(v):
-                    d[k] = ""
+                d[k] = sanitize_html_string(v)
             elif isinstance(v, dict):
                 sanitize_dict(v)
             elif isinstance(v, list):

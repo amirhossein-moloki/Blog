@@ -59,18 +59,6 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     # --- Third-party integrations ---
     path("api/select2/", include("django_select2.urls")),
-    # --- API Documentation (drf-spectacular) ---
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path(
-        "api/schema/swagger-ui/",
-        SpectacularSwaggerView.as_view(url="/blog/api/schema/"),
-        name="swagger-ui",
-    ),
-    path(
-        "api/schema/redoc/",
-        SpectacularRedocView.as_view(url="/blog/api/schema/"),
-        name="redoc",
-    ),
     # --- Cache Subsystem Health Checks ---
     path("health/cache", CacheHealthView.as_view(), name="health-cache"),
     path("health/redis", RedisHealthView.as_view(), name="health-redis"),
@@ -94,7 +82,22 @@ urlpatterns = [
 
 # --- Debug Tools & Static/Media ---
 if settings.DEBUG:
-    # EN: Include Silk profiling tool and serve media files directly in development.
-    # FA: شامل کردن ابزار پروفایلینگ Silk و ارائه مستقیم فایل‌های رسانه در محیط توسعه.
-    urlpatterns += [path("api/silk/", include("silk.urls", namespace="silk"))]
+    urlpatterns += [
+        path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+        path(
+            "api/schema/swagger-ui/",
+            SpectacularSwaggerView.as_view(url="/blog/api/schema/"),
+            name="swagger-ui",
+        ),
+        path(
+            "api/schema/redoc/",
+            SpectacularRedocView.as_view(url="/blog/api/schema/"),
+            name="redoc",
+        ),
+    ]
+if settings.DEBUG:
+    if "silk" in settings.INSTALLED_APPS:
+        # EN: Include Silk profiling tool only when enabled in INSTALLED_APPS.
+        # FA: شامل کردن ابزار پروفایلینگ Silk تنها در صورت فعال بودن در INSTALLED_APPS.
+        urlpatterns += [path("api/silk/", include("silk.urls", namespace="silk"))]
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

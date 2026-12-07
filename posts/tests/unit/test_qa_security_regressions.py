@@ -371,3 +371,56 @@ class BlogSecurityAuditRegressionTests(APITestCase):
         self.assertNotIn("onclick", html_out)
         self.assertEqual(node0["href"], "")
         self.assertEqual(node1["href"], "")
+
+    def test_article_serializer_sanitizes_html_and_ckeditor_blocks_svg(self):
+        from django.contrib.auth import get_user_model
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import RequestFactory, override_settings
+        from posts.ckeditor_views import ckeditor_upload_view
+        from posts.serializers import ArticleCreateUpdateSerializer
+
+        ser = ArticleCreateUpdateSerializer()
+        cleaned_content = ser.validate_content(
+            '<p>Safe</p><img src=x onerror=alert(1)><script>alert(1)</script><a href="javascript:alert(2)">x</a>'
+        )
+        self.assertIn("<p>Safe</p>", cleaned_content)
+        self.assertNotIn("<script", cleaned_content.lower())
+        self.assertNotIn("onerror", cleaned_content.lower())
+        self.assertNotIn("javascript:", cleaned_content.lower())
+
+        cleaned_excerpt = ser.validate_excerpt('<svg onload="alert(1)"></svg>Hello')
+        self.assertNotIn("<svg", cleaned_excerpt.lower())
+        self.assertIn("Hello", cleaned_excerpt)
+
+        User = get_user_model()
+        staff_user, _ = User.objects.get_or_create(
+            username="sec_staff_tester", defaults={"is_staff": True}
+        )
+        if not staff_user.is_staff:
+            staff_user.is_staff = True
+            staff_user.save(update_fields=["is_staff"])
+
+        rf = RequestFactory()
+        svg_file = SimpleUploadedFile(
+            "evil.svg",
+            b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+            content_type="image/svg+xml",
+        )
+        req = rf.post("/api/editor/upload/", {"upload": svg_file})
+        req.user = staff_user
+        resp = ckeditor_upload_view(req)
+        self.assertEqual(resp.status_code, 400)
+
+        with override_settings(DEBUG=False):
+            import importlib
+            import blog.urls as blog_urls
+
+            importlib.reload(blog_urls)
+            route_names = {getattr(p, "name", None) for p in blog_urls.urlpatterns}
+            self.assertNotIn("schema", route_names)
+            self.assertNotIn("swagger-ui", route_names)
+        with override_settings(DEBUG=True):
+            import importlib
+            import blog.urls as blog_urls
+
+            importlib.reload(blog_urls)
