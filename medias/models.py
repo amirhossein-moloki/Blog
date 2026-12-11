@@ -31,7 +31,7 @@ class Media(BaseModel):
         ordering = ["-created_at"]
 
     storage_key = models.CharField(max_length=255)
-    url = models.URLField()
+    url = models.URLField(max_length=500)
     type = models.CharField(
         max_length=50
     )  # EN: image/video/audio/file | FA: تصویر/ویدیو/صوتی/فایل
