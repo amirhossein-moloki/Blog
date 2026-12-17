@@ -102,8 +102,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -138,8 +138,8 @@ paths:
               $ref: '#/components/schemas/ArticleCreateUpdateRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -181,8 +181,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       - {}
       responses:
         '200':
@@ -213,8 +213,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       - {}
       responses:
         '200':
@@ -239,8 +239,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -281,8 +281,8 @@ paths:
               $ref: '#/components/schemas/ArticleCreateUpdateRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -322,8 +322,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedArticleCreateUpdateRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -352,8 +352,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -370,8 +370,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -392,8 +392,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       - {}
       responses:
         '200':
@@ -419,8 +419,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -443,8 +443,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -460,8 +460,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -477,8 +477,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       - {}
       responses:
         '200':
@@ -517,8 +517,8 @@ paths:
       tags:
       - articles
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -553,9 +553,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenObtainPairResponse'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+          description: ''
         '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
           description: Access restricted to staff users only.
         '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
           description: Invalid credentials.
   /api/authors/:
     get:
@@ -566,8 +580,8 @@ paths:
       tags:
       - authors
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -597,8 +611,8 @@ paths:
               $ref: '#/components/schemas/AuthorProfileRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -622,8 +636,8 @@ paths:
       tags:
       - authors
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -658,8 +672,8 @@ paths:
               $ref: '#/components/schemas/AuthorProfileRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -693,8 +707,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedAuthorProfileRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -717,8 +731,8 @@ paths:
       tags:
       - authors
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -726,13 +740,20 @@ paths:
     get:
       operationId: categories_list
       description: |-
-        EN: Lists categories with Level 4 (Long Cache).
+        EN: Lists categories with Level 4 (Long Cache) when unsearched.
         FA: لیست دسته‌بندی‌ها را با کش طولانی‌مدت بازمی‌گرداند.
+      parameters:
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - categories
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -762,8 +783,8 @@ paths:
               $ref: '#/components/schemas/CategoryRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -787,8 +808,8 @@ paths:
       tags:
       - categories
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -823,8 +844,8 @@ paths:
               $ref: '#/components/schemas/CategoryRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -858,8 +879,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedCategoryRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -882,8 +903,8 @@ paths:
       tags:
       - categories
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -916,8 +937,8 @@ paths:
       tags:
       - comments
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       - {}
       responses:
         '200':
@@ -953,8 +974,8 @@ paths:
               $ref: '#/components/schemas/CommentRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -985,8 +1006,8 @@ paths:
       tags:
       - comments
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       - {}
       responses:
         '200':
@@ -1029,8 +1050,8 @@ paths:
               $ref: '#/components/schemas/CommentRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1071,8 +1092,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedCommentRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1102,8 +1123,8 @@ paths:
       tags:
       - comments
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -1115,8 +1136,8 @@ paths:
       tags:
       - counts
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       - {}
       responses:
         '200':
@@ -1160,8 +1181,8 @@ paths:
       tags:
       - gallery
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1191,8 +1212,8 @@ paths:
               $ref: '#/components/schemas/GalleryItemRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -1216,8 +1237,8 @@ paths:
       tags:
       - gallery
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1252,8 +1273,8 @@ paths:
               $ref: '#/components/schemas/GalleryItemRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1287,8 +1308,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedGalleryItemRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1311,8 +1332,8 @@ paths:
       tags:
       - gallery
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -1360,8 +1381,8 @@ paths:
       tags:
       - media
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1389,8 +1410,8 @@ paths:
               $ref: '#/components/schemas/MediaCreateRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -1398,20 +1419,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/StdMediaCreatePostMediaCreateSerializer200'
           description: ''
-        '400':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                    example: null
-                  messagesList:
-                    type: array
-                    items:
-                      type: string
-          description: Validation error (unsupported extension, size > 10 MB, invalid binary signature, or corrupt media file).
   /api/media/{id}/:
     get:
       operationId: media_retrieve
@@ -1433,8 +1440,8 @@ paths:
       tags:
       - media
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1474,8 +1481,8 @@ paths:
               $ref: '#/components/schemas/MediaDetailRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1514,8 +1521,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedMediaDetailRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1538,8 +1545,8 @@ paths:
       tags:
       - media
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -1571,8 +1578,8 @@ paths:
               $ref: '#/components/schemas/MediaDetailRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1608,8 +1615,8 @@ paths:
               $ref: '#/components/schemas/MediaDetailRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1637,8 +1644,8 @@ paths:
       tags:
       - podcast-categories
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1668,8 +1675,8 @@ paths:
               $ref: '#/components/schemas/PodcastCategoryRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -1693,8 +1700,8 @@ paths:
       tags:
       - podcast-categories
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1729,8 +1736,8 @@ paths:
               $ref: '#/components/schemas/PodcastCategoryRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1764,8 +1771,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedPodcastCategoryRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1788,8 +1795,8 @@ paths:
       tags:
       - podcast-categories
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -1833,8 +1840,8 @@ paths:
       tags:
       - podcasts
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1864,8 +1871,8 @@ paths:
               $ref: '#/components/schemas/PodcastRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -1888,8 +1895,8 @@ paths:
       tags:
       - podcasts
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1923,8 +1930,8 @@ paths:
               $ref: '#/components/schemas/PodcastRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1957,8 +1964,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedPodcastRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -1980,8 +1987,8 @@ paths:
       tags:
       - podcasts
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -1999,8 +2006,8 @@ paths:
       tags:
       - reactions
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2035,8 +2042,8 @@ paths:
               $ref: '#/components/schemas/ReactionRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -2065,8 +2072,8 @@ paths:
       tags:
       - reactions
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2106,8 +2113,8 @@ paths:
               $ref: '#/components/schemas/ReactionRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2146,8 +2153,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedReactionRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2175,8 +2182,8 @@ paths:
       tags:
       - reactions
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -2189,8 +2196,8 @@ paths:
       tags:
       - revisions
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2220,8 +2227,8 @@ paths:
               $ref: '#/components/schemas/RevisionRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -2245,8 +2252,8 @@ paths:
       tags:
       - revisions
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2281,8 +2288,8 @@ paths:
               $ref: '#/components/schemas/RevisionRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2316,8 +2323,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedRevisionRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2340,8 +2347,8 @@ paths:
       tags:
       - revisions
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -2351,11 +2358,18 @@ paths:
       description: |-
         EN: ViewSet for managing article series.
         FA: ViewSet برای مدیریت مجموعه‌های مقاله.
+      parameters:
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - series
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2385,8 +2399,8 @@ paths:
               $ref: '#/components/schemas/SeriesRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -2410,8 +2424,8 @@ paths:
       tags:
       - series
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2446,8 +2460,8 @@ paths:
               $ref: '#/components/schemas/SeriesRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2481,8 +2495,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedSeriesRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2505,8 +2519,8 @@ paths:
       tags:
       - series
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -2518,8 +2532,8 @@ paths:
       tags:
       - stats
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       - {}
       responses:
         '200':
@@ -2547,13 +2561,20 @@ paths:
     get:
       operationId: tags_list
       description: |-
-        EN: Lists tags with Level 4 (Long Cache).
+        EN: Lists tags with Level 4 (Long Cache) when unsearched.
         FA: لیست برچسب‌ها را با کش طولانی‌مدت بازمی‌گرداند.
+      parameters:
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
       tags:
       - tags
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2583,8 +2604,8 @@ paths:
               $ref: '#/components/schemas/TagRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '201':
           content:
@@ -2608,8 +2629,8 @@ paths:
       tags:
       - tags
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2644,8 +2665,8 @@ paths:
               $ref: '#/components/schemas/TagRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2679,8 +2700,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedTagRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2703,17 +2724,15 @@ paths:
       tags:
       - tags
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
   /api/token/:
     post:
       operationId: token_create
-      description: |-
-        Takes a set of user credentials and returns an access and refresh JSON web
-        token pair to prove the authentication of those credentials.
+      description: JWT token obtain pair view with documented 400/401 JSON error responses.
       tags:
       - token
       requestBody:
@@ -2735,12 +2754,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/StdTokenObtainPairViewPostTokenObtainPairSerializer200'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+          description: ''
   /api/token/refresh/:
     post:
       operationId: token_refresh_create
-      description: |-
-        Takes a refresh type JSON web token and returns an access type JSON web
-        token if the refresh token is valid.
+      description: JWT token refresh view with documented 400/401 JSON error responses.
       tags:
       - token
       requestBody:
@@ -2761,6 +2790,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StdTokenRefreshViewPostTokenRefreshSerializer200'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandardErrorResponse'
           description: ''
   /api/users/:
     get:
@@ -2785,8 +2826,8 @@ paths:
       tags:
       - users
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2821,8 +2862,8 @@ paths:
               $ref: '#/components/schemas/UserCreateRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       - {}
       responses:
         '201':
@@ -2852,8 +2893,8 @@ paths:
       tags:
       - users
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2893,8 +2934,8 @@ paths:
               $ref: '#/components/schemas/UserRequest'
         required: true
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2933,8 +2974,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedUserRequest'
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -2962,8 +3003,8 @@ paths:
       tags:
       - users
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '204':
           description: No response body
@@ -2976,8 +3017,8 @@ paths:
       tags:
       - users
       security:
-      - StaticAPIKeyAuth: []
       - jwtAuth: []
+      - StaticAPIKeyAuth: []
       responses:
         '200':
           content:
@@ -3034,9 +3075,9 @@ components:
           readOnly: true
         slug:
           type: string
+          nullable: true
           maxLength: 255
           pattern: ^[-\w]+$
-          description: Unicode slug of the active article translation.
         canonical_url:
           type: string
           format: uri
@@ -3142,8 +3183,6 @@ components:
           nullable: true
           maxLength: 255
           pattern: ^[-\w]+$
-          description: Optional Unicode slug. If omitted or blank, auto-generated
-            uniquely per language from title using slugify(title, allow_unicode=True).
         canonical_url:
           type: string
           format: uri
@@ -3210,10 +3249,10 @@ components:
           type: boolean
         gaming_center_links:
           type: array
-          nullable: true
           items:
             $ref: '#/components/schemas/ArticleGamingCenterInputRequest'
           writeOnly: true
+          nullable: true
       required:
       - excerpt
       - title
@@ -3670,8 +3709,8 @@ components:
           readOnly: true
         slug:
           type: string
-          pattern: ^[-\w]+$
           maxLength: 255
+          pattern: ^[-\w]+$
         name:
           type: string
           maxLength: 255
@@ -3691,7 +3730,6 @@ components:
       required:
       - id
       - name
-      - slug
     CategoryRequest:
       type: object
       description: |-
@@ -3700,9 +3738,8 @@ components:
       properties:
         slug:
           type: string
-          pattern: ^[-\w]+$
           maxLength: 255
-          description: Optional Unicode slug. Auto-generated uniquely from name if omitted or blank.
+          pattern: ^[-\w]+$
         name:
           type: string
           minLength: 1
@@ -3751,12 +3788,15 @@ components:
           readOnly: true
           description: The time the record was created.
         status:
-          $ref: '#/components/schemas/CommentStatusEnum'
+          allOf:
+          - $ref: '#/components/schemas/CommentStatusEnum'
+          readOnly: true
       required:
       - article
       - content
       - created_at
       - id
+      - status
       - user
     CommentList:
       type: object
@@ -3804,8 +3844,6 @@ components:
         content:
           type: string
           minLength: 1
-        status:
-          $ref: '#/components/schemas/CommentStatusEnum'
       required:
       - article
       - content
@@ -3951,7 +3989,6 @@ components:
           type: string
           format: binary
           writeOnly: true
-          description: Supported formats include AVIF (.avif, image/avif), JPEG, PNG, GIF, WebP, PDF, audio, and video (max 10 MB).
         alt_text:
           type: string
           maxLength: 255
@@ -3975,7 +4012,7 @@ components:
         url:
           type: string
           format: uri
-          maxLength: 200
+          maxLength: 500
         type:
           type: string
           maxLength: 50
@@ -4057,7 +4094,7 @@ components:
           type: string
           format: uri
           minLength: 1
-          maxLength: 200
+          maxLength: 500
         type:
           type: string
           minLength: 1
@@ -4379,8 +4416,6 @@ components:
           nullable: true
           maxLength: 255
           pattern: ^[-\w]+$
-          description: Optional Unicode slug. If omitted or blank, auto-generated
-            uniquely per language from title using slugify(title, allow_unicode=True).
         canonical_url:
           type: string
           format: uri
@@ -4447,10 +4482,10 @@ components:
           type: boolean
         gaming_center_links:
           type: array
-          nullable: true
           items:
             $ref: '#/components/schemas/ArticleGamingCenterInputRequest'
           writeOnly: true
+          nullable: true
     PatchedAuthorProfileRequest:
       type: object
       description: |-
@@ -4480,9 +4515,8 @@ components:
       properties:
         slug:
           type: string
-          pattern: ^[-\w]+$
           maxLength: 255
-          description: Optional Unicode slug. Auto-generated uniquely from name if blank.
+          pattern: ^[-\w]+$
         name:
           type: string
           minLength: 1
@@ -4518,8 +4552,6 @@ components:
         content:
           type: string
           minLength: 1
-        status:
-          $ref: '#/components/schemas/CommentStatusEnum'
     PatchedGalleryItemRequest:
       type: object
       description: |-
@@ -4564,7 +4596,7 @@ components:
           type: string
           format: uri
           minLength: 1
-          maxLength: 200
+          maxLength: 500
         type:
           type: string
           minLength: 1
@@ -4791,7 +4823,6 @@ components:
           type: string
           maxLength: 255
           pattern: ^[-\w]+$
-          description: Optional Unicode slug. Auto-generated uniquely from name if blank.
         name:
           type: string
           minLength: 1
@@ -5262,6 +5293,24 @@ components:
       required:
       - slug
       - title
+    StandardErrorResponse:
+      type: object
+      description: Standardized error response schema returned by custom_exception_handler.
+      properties:
+        data:
+          nullable: true
+        detail:
+          type: string
+        code:
+          type: string
+        messagesList:
+          type: array
+          items:
+            type: string
+      required:
+      - code
+      - detail
+      - messagesList
     StdArticleBlock_definitionsGetArticleListSerializer200:
       type: object
       properties:
@@ -6216,7 +6265,6 @@ components:
       required:
       - id
       - name
-      - slug
     TagRequest:
       type: object
       description: |-
@@ -6227,7 +6275,6 @@ components:
           type: string
           maxLength: 255
           pattern: ^[-\w]+$
-          description: Optional Unicode slug. Auto-generated uniquely from name if omitted or blank.
         name:
           type: string
           minLength: 1

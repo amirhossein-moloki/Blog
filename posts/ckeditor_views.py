@@ -1,9 +1,7 @@
 import os
 
-from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
-from django.http import HttpResponseForbidden, JsonResponse
-from django.views.decorators.http import require_POST
+from django.http import JsonResponse
 from PIL import Image, UnidentifiedImageError
 
 from common.utils.files import get_sanitized_filename
@@ -16,8 +14,6 @@ MAX_CKEDITOR_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_CKEDITOR_IMAGE_PIXELS = 40_000_000
 
 
-@login_required
-@require_POST
 def ckeditor_upload_view(request):
     """
     EN:
@@ -27,9 +23,42 @@ def ckeditor_upload_view(request):
     FA:
     نمای آپلود سفارشی برای CKEditor 5 با بررسی سخت‌گیرانه پسوند و محتوای تصویر.
     """
-    is_author = hasattr(request.user, "authorprofile")
-    if not (request.user.is_staff or is_author):
-        return HttpResponseForbidden("You do not have permission to upload files.")
+    if request.method != "POST":
+        return JsonResponse(
+            {
+                "data": None,
+                "detail": "Method not allowed.",
+                "code": "METHOD_NOT_ALLOWED",
+                "messagesList": ["Method not allowed."],
+            },
+            status=405,
+        )
+
+    user = getattr(request, "user", None)
+    if not user or not getattr(user, "is_authenticated", False):
+        response = JsonResponse(
+            {
+                "data": None,
+                "detail": "Authentication credentials were not provided.",
+                "code": "NOT_AUTHENTICATED",
+                "messagesList": ["Authentication credentials were not provided."],
+            },
+            status=401,
+        )
+        response["WWW-Authenticate"] = 'Bearer realm="api"'
+        return response
+
+    is_author = hasattr(user, "authorprofile")
+    if not (user.is_staff or is_author):
+        return JsonResponse(
+            {
+                "data": None,
+                "detail": "You do not have permission to upload files.",
+                "code": "PERMISSION_DENIED",
+                "messagesList": ["You do not have permission to upload files."],
+            },
+            status=403,
+        )
 
     uploaded_file = request.FILES.get("upload")
     if not uploaded_file:

@@ -16,6 +16,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
+from corsheaders.defaults import default_headers as CORS_DEFAULT_HEADERS
 from dotenv import load_dotenv
 from kombu import Exchange, Queue
 
@@ -119,7 +120,7 @@ INSTALLED_APPS = [
     "guardian",
     "simple_history",
     "import_export",
-    *(["silk"] if (DEBUG or ENABLE_SILK) and not IS_TESTING else []),
+    *(["silk"] if ENABLE_SILK and not IS_TESTING else []),
     "django_select2",
     "jalali_date",
     "tempus_dominus",
@@ -140,10 +141,11 @@ AUTHENTICATION_BACKENDS = [
 
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
+    "common.middleware.APISecurityCacheMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "common.middleware.BDRMaintenanceMiddleware",
     *(["whitenoise.middleware.WhiteNoiseMiddleware"] if DEBUG else []),
-    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -436,10 +438,10 @@ UNFOLD = {
 REST_FRAMEWORK = {
     # This line is required for drf-spectacular
     "DEFAULT_SCHEMA_CLASS": "common.schema.StandardizedAutoSchema",
-    # This line is for using Static API Key Authentication
+    # JWT first so DRF always treats Bearer challenges as 401 before static test API key fallback
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "common.authentication.StaticAPIKeyAuthentication",
         "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "common.authentication.StaticAPIKeyAuthentication",
     ),
     "DEFAULT_RENDERER_CLASSES": (
         ("common.renderers.StandardResponseRenderer", "rest_framework.renderers.BrowsableAPIRenderer")
@@ -530,11 +532,18 @@ SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", str(not DEBUG and no
 SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", str(not DEBUG and not is_testing)).lower() in ("true", "1", "yes")
 CSRF_COOKIE_SECURE = os.environ.get("CSRF_COOKIE_SECURE", str(not DEBUG and not is_testing)).lower() in ("true", "1", "yes")
 
-if (DEBUG or ENABLE_SILK) and not is_testing:
+if ENABLE_SILK and not is_testing:
     MIDDLEWARE.insert(2, "silk.middleware.SilkyMiddleware")
 
+# Avoid Silk EXPLAIN breaking PostgreSQL JSONField updates (e.g. content_blocks)
+SILKY_ANALYZE_QUERIES = os.environ.get("SILKY_ANALYZE_QUERIES", "False").lower() in (
+    "true",
+    "1",
+    "t",
+)
+
 CORS_ALLOWED_ORIGINS = [
-    origin.strip()
+    origin.strip().rstrip("/")
     for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
@@ -552,6 +561,22 @@ CORS_ALLOW_ALL_ORIGINS = os.environ.get("CORS_ALLOW_ALL_ORIGINS", "False").lower
     "1",
     "t",
 )
+CORS_ALLOW_CREDENTIALS = os.environ.get("CORS_ALLOW_CREDENTIALS", "True").lower() in (
+    "true",
+    "1",
+    "t",
+)
+CORS_ALLOW_HEADERS = [
+    *CORS_DEFAULT_HEADERS,
+    "accept-language",
+    "cache-control",
+    "pragma",
+    "x-api-key",
+    "x-test-user",
+]
+CORS_EXPOSE_HEADERS = ["WWW-Authenticate"]
+
+CSRF_FAILURE_VIEW = "blog.views.csrf_failure_view"
 
 # EN: Axes configuration for brute-force protection.
 # FA: تنظیمات Axes برای محافظت در برابر حملات brute-force.
@@ -559,6 +584,7 @@ AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = 1
 AXES_RESET_ON_SUCCESS = True
 AXES_NEVER_LOCKOUT_CALLABLE = "users.auth_utils.should_never_lockout_staff"
+AXES_LOCKOUT_CALLABLE = "blog.views.axes_lockout_response"
 
 # EN: Celery configuration for background tasks and scheduled events.
 # FA: تنظیمات Celery برای تسک‌های پس‌زمینه و رویدادهای زمان‌بندی شده.

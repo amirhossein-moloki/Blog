@@ -103,8 +103,13 @@ def _set_public_cache_headers(
     FA: هدرهای کش را فقط برای درخواست‌های عمومی بدون احراز هویت تنظیم می‌کند.
     """
     user = getattr(request, "user", None)
-    if user is not None and getattr(user, "is_authenticated", False):
-        response["Cache-Control"] = "private, no-cache"
+    has_auth_header = bool(
+        request.META.get("HTTP_AUTHORIZATION")
+        or request.META.get("HTTP_X_API_KEY")
+    )
+    if has_auth_header or (user is not None and getattr(user, "is_authenticated", False)):
+        response["Cache-Control"] = "private, no-store, no-cache, must-revalidate"
+        response["Pragma"] = "no-cache"
     else:
         response["Cache-Control"] = (
             f"public, max-age={max_age}, s-maxage={s_maxage}, stale-while-revalidate={swr}"

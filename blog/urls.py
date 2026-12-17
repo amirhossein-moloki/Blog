@@ -11,25 +11,31 @@ from drf_spectacular.views import (
     SpectacularRedocView,
     SpectacularSwaggerView,
 )
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
-)
 
 from common.cache.views import CacheHealthView, CacheManagerHealthView, RedisHealthView
 from posts.ckeditor_views import ckeditor_upload_view
 from posts.integrations.webhook_views import SayraEventWebhookView
+from users.views import TokenObtainPairView, TokenRefreshView
 
 from .ckeditor_views import ckeditor5_upload
 from .sitemaps import (
     ArticleSitemap,
     StaticViewSitemap,
 )
-from .views import page_not_found_view, robots_txt_view
+from .views import (
+    bad_request_view,
+    page_not_found_view,
+    permission_denied_view,
+    robots_txt_view,
+    server_error_view,
+)
 
-# EN: Custom 404 handler for the project.
-# FA: مدیریت‌کننده سفارشی خطای ۴۰۴ برای پروژه.
+# EN: Custom JSON error handlers for the project.
+# FA: مدیریت‌کننده‌های سفارشی خطا با خروجی JSON برای پروژه.
+handler400 = bad_request_view
+handler403 = permission_denied_view
 handler404 = page_not_found_view
+handler500 = server_error_view
 
 sitemaps = {
     "articles": ArticleSitemap,

@@ -82,6 +82,9 @@ class StaticAPIKeyAuthentication(authentication.BaseAuthentication):
 
         return (user, None)
 
+    def authenticate_header(self, request):
+        return 'Bearer realm="api"'
+
 
 class StaticAPIKeyAuthenticationExtension(OpenApiAuthenticationExtension):
     """

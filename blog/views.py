@@ -1,8 +1,37 @@
 from django.db import connections
 from django.db.utils import OperationalError
 from django.http import HttpResponse, JsonResponse
+from django.views.csrf import csrf_failure as default_csrf_failure
 
 from common.cache import cache_manager
+
+
+def _json_error_response(detail: str, code: str, status_code: int) -> JsonResponse:
+    """Return a standardized JSON error response for non-DRF Django views/handlers."""
+    response = JsonResponse(
+        {
+            "data": None,
+            "detail": detail,
+            "code": code,
+            "messagesList": [detail],
+        },
+        status=status_code,
+    )
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    response["Cache-Control"] = "private, no-store, no-cache, must-revalidate"
+    response["Pragma"] = "no-cache"
+    return response
+
+
+def _wants_json_error(request) -> bool:
+    path = getattr(request, "path", "") or ""
+    accept = (request.META.get("HTTP_ACCEPT", "") or "").lower()
+    content_type = (request.META.get("CONTENT_TYPE", "") or "").lower()
+    return (
+        path.startswith("/api/")
+        or "application/json" in accept
+        or "application/json" in content_type
+    )
 
 
 def robots_txt_view(request):
@@ -70,7 +99,21 @@ def health_check(request):
     return JsonResponse(health_status)
 
 
-def page_not_found_view(request, exception):
+def bad_request_view(request, exception=None):
+    """Custom 400 Bad Request JSON handler."""
+    return _json_error_response("Bad request.", "BAD_REQUEST", 400)
+
+
+def permission_denied_view(request, exception=None):
+    """Custom 403 Permission Denied JSON handler."""
+    return _json_error_response(
+        "You do not have the required permissions to perform this operation.",
+        "PERMISSION_DENIED",
+        403,
+    )
+
+
+def page_not_found_view(request, exception=None):
     """
     EN:
     Custom view to handle 404 Not Found errors without an external redirect.
@@ -82,12 +125,40 @@ def page_not_found_view(request, exception):
         if request.path.startswith("/api/")
         else "The requested page was not found."
     )
-    response = JsonResponse(
-        {
-            "data": None,
-            "messagesList": [message],
-        },
-        status=404,
+    return _json_error_response(message, "NOT_FOUND", 404)
+
+
+def server_error_view(request):
+    """Custom 500 Internal Server Error JSON handler."""
+    return _json_error_response(
+        "An unexpected error occurred on the server. Please try again later.",
+        "INTERNAL_SERVER_ERROR",
+        500,
     )
-    response["X-Robots-Tag"] = "noindex, nofollow"
+
+
+def csrf_failure_view(request, reason=""):
+    """Return JSON on API CSRF failures while preserving Django Admin HTML CSRF behavior."""
+    if _wants_json_error(request):
+        detail = "CSRF verification failed. Request aborted."
+        if reason:
+            detail = f"CSRF verification failed: {reason}"
+        return _json_error_response(detail, "CSRF_FAILED", 403)
+    return default_csrf_failure(request, reason=reason)
+
+
+def axes_lockout_response(request, credentials=None):
+    """Return JSON 429 on API lockouts and plain 403 on non-API/admin lockouts."""
+    if _wants_json_error(request):
+        return _json_error_response(
+            "Account locked due to too many failed login attempts. Please try again later.",
+            "ACCOUNT_LOCKED",
+            429,
+        )
+    response = HttpResponse(
+        "Account locked: too many login attempts. Please try again later.",
+        status=403,
+    )
+    response["Cache-Control"] = "private, no-store, no-cache, must-revalidate"
+    response["Pragma"] = "no-cache"
     return response

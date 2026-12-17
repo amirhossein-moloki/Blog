@@ -1,13 +1,21 @@
 import logging
 
 from django_filters.rest_framework import DjangoFilterBackend
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer,
+    TokenRefreshSerializer,
+)
+from rest_framework_simplejwt.views import (
+    TokenObtainPairView as BaseTokenObtainPairView,
+    TokenRefreshView as BaseTokenRefreshView,
+)
 
 from .models import User
 from .permissions import IsAdminUser, IsOwnerOrAdmin
@@ -21,6 +29,59 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 
 
+class StandardErrorResponseSerializer(serializers.Serializer):
+    """Standardized error response schema returned by custom_exception_handler."""
+
+    data = serializers.JSONField(allow_null=True, default=None)
+    detail = serializers.CharField()
+    code = serializers.CharField()
+    messagesList = serializers.ListField(child=serializers.CharField())
+
+
+class TokenObtainPairView(BaseTokenObtainPairView):
+    """JWT token obtain pair view with documented 400/401 JSON error responses."""
+
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="StdTokenObtainPairViewPostTokenObtainPairSerializer200",
+                fields={
+                    "data": TokenObtainPairSerializer(),
+                    "messagesList": serializers.ListField(
+                        child=serializers.CharField(), default=[]
+                    ),
+                },
+            ),
+            400: StandardErrorResponseSerializer,
+            401: StandardErrorResponseSerializer,
+        }
+    )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
+
+class TokenRefreshView(BaseTokenRefreshView):
+    """JWT token refresh view with documented 400/401 JSON error responses."""
+
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="StdTokenRefreshViewPostTokenRefreshSerializer200",
+                fields={
+                    "data": TokenRefreshSerializer(),
+                    "messagesList": serializers.ListField(
+                        child=serializers.CharField(), default=[]
+                    ),
+                },
+            ),
+            400: StandardErrorResponseSerializer,
+            401: StandardErrorResponseSerializer,
+        }
+    )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
+
 class TokenObtainPairResponseSerializer(serializers.Serializer):
     """
     EN: Response serializer for JWT token pair.
@@ -31,7 +92,7 @@ class TokenObtainPairResponseSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 
 
-class CustomTokenObtainPairView(TokenObtainPairView):
+class CustomTokenObtainPairView(BaseTokenObtainPairView):
     """
     EN: Custom JWT token obtain view restricted to staff users for administrative login.
     FA: View سفارشی دریافت توکن JWT محدود به کاربران کارمند برای ورود مدیریتی.
@@ -42,8 +103,15 @@ class CustomTokenObtainPairView(TokenObtainPairView):
     @extend_schema(
         responses={
             200: TokenObtainPairResponseSerializer,
-            403: OpenApiResponse(description="Access restricted to staff users only."),
-            401: OpenApiResponse(description="Invalid credentials."),
+            400: StandardErrorResponseSerializer,
+            403: OpenApiResponse(
+                response=StandardErrorResponseSerializer,
+                description="Access restricted to staff users only.",
+            ),
+            401: OpenApiResponse(
+                response=StandardErrorResponseSerializer,
+                description="Invalid credentials.",
+            ),
         }
     )
     def post(self, request, *args, **kwargs):
@@ -59,10 +127,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
         user = serializer.user
         if not user or not user.is_staff:
-            return Response(
-                {"detail": "Administrative login is restricted to staff members only."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            raise PermissionDenied("Administrative login is restricted to staff members only.")
 
         return Response(serializer.validated_data, status=status.HTTP_200_OK)
 
